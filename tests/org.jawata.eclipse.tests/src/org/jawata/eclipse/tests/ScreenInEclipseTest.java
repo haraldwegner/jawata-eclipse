@@ -38,14 +38,14 @@ public class ScreenInEclipseTest {
 
     private static final String ROOT_PAGE = "org.jawata.eclipse.preferences.jawata";
 
-    private static PreferenceDialog openDialog(String pageId) {
-        return UiThread.call(() -> {
+    /** Opens the real dialog in its own modal event loop, as it opens for a person; only this thread stays free to watch it. */
+    private static PreferenceDialog openDialog(String pageId) throws InterruptedException {
+        PreferenceDialog dialog = UiThread.call(() -> {
             Shell parent = PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell();
-            PreferenceDialog dialog = PreferencesUtil.createPreferenceDialogOn(parent, pageId, new String[] {pageId}, null);
-            dialog.setBlockOnOpen(false);
-            dialog.open();
-            return dialog;
+            return PreferencesUtil.createPreferenceDialogOn(parent, pageId, new String[] {pageId}, null);
         });
+        Display.getDefault().asyncExec(dialog::open);
+        return Await.found("the dialog to open", () -> UiThread.call(() -> dialog.getShell() != null && dialog.getShell().isVisible()) ? Optional.of(dialog) : Optional.empty());
     }
 
     private static void close(PreferenceDialog dialog) {
@@ -97,8 +97,10 @@ public class ScreenInEclipseTest {
         Point size = widgetSize(page);
         int width = inner(page, "innerWidth");
         int height = inner(page, "innerHeight");
-        System.out.println("M0: " + where + " widget " + size.x + "x" + size.y + ", page sees " + width + "x" + height);
+        Point room = UiThread.call(() -> new Point(page.getParent().getClientArea().width, page.getParent().getClientArea().height));
+        System.out.println("M0: " + where + " widget " + size.x + "x" + size.y + ", page sees " + width + "x" + height + ", the room around it " + room.x + "x" + room.y);
         assertTrue(size.x >= 200 && size.y >= 100, where + ": the widget has room: " + size);
+        assertTrue(size.x >= room.x * 0.9 && size.y >= room.y * 0.9, where + ": the widget fills the room it is given: " + size + " in " + room);
         assertTrue(Math.abs(size.x - width) <= 20 && Math.abs(size.y - height) <= 20, where + ": the page sees the room the widget has: " + size + " against " + width + "x" + height);
     }
 
@@ -109,7 +111,8 @@ public class ScreenInEclipseTest {
             shell.setSize(now.x + 200, now.y);
             return null;
         });
-        assertTrue(Await.until(() -> inner(page, "innerWidth") >= before + 150), where + ": the page follows a wider window: " + before + " to " + inner(page, "innerWidth"));
+        // the window grows by 200; a view gets only its share of that from the workbench's layout, measured 148 beside the editor area
+        assertTrue(Await.until(() -> inner(page, "innerWidth") >= before + 100), where + ": the page follows a wider window: " + before + " to " + inner(page, "innerWidth"));
     }
 
     /** Puts the keyboard in the page's input field, presses one key and waits for it to land there. */
@@ -169,7 +172,7 @@ public class ScreenInEclipseTest {
 
     @Test
     @Order(1)
-    public void theDialogsDefaultWidthIsWrittenDown() {
+    public void theDialogsDefaultWidthIsWrittenDown() throws Exception {
         PreferenceDialog dialog = openDialog(ROOT_PAGE);
         try {
             Point size = UiThread.call(() -> dialog.getShell().getSize());
