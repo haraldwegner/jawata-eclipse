@@ -74,6 +74,18 @@ public class ScreenCallsTest {
     }
 
     @Test
+    public void aSlowEngineNeverHoldsTheCallingThread() throws Exception {
+        storeMillis = 3000;
+        long started = System.nanoTime();
+
+        assertNull(calls.apply("{\"call\":\"fieldStatus\",\"ticket\":\"t\",\"args\":{}}"));
+
+        long millis = (System.nanoTime() - started) / 1_000_000;
+        assertTrue(millis < 500, "the page's thread was held for " + millis + " ms while the engine was slow");
+        assertTrue(delivered.poll(20, TimeUnit.SECONDS) != null, "and the answer still came");
+    }
+
+    @Test
     public void theThemeIsAnsweredAtOnce() {
         assertEquals("{\"theme\":\"dark\"}", calls.apply("{\"call\":\"theme\"}"));
     }

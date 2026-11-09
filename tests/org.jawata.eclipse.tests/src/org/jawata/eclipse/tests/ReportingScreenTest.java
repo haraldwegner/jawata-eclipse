@@ -170,14 +170,11 @@ public class ReportingScreenTest {
             }
         });
         script(browser, "window.jawataScreensPage.refresh(); return 1");
+        Thread.sleep(3000);
+        // the one row of the first read above, and the two a fresh reading writes (the recording and the store check); this test reads once so as not to add its own
+        long grew = pile().path("events").asLong() - before;
 
-        Await.found("a fresh reading to be recorded", () -> {
-            try {
-                return pile().path("events").asLong() > before + 2 ? Optional.of(true) : Optional.empty();
-            } catch (Exception unreadable) {
-                return Optional.empty();
-            }
-        });
+        assertTrue(grew >= 3, "focusing the view read again: " + grew);
     }
 
     @Test
@@ -209,6 +206,33 @@ public class ReportingScreenTest {
         assertEquals(expected, theme, "the screen is as light or dark as the surface it sits on");
         assertEquals(String.format("#%02x%02x%02x", surface.getRed(), surface.getGreen(), surface.getBlue()),
             script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"), "the colour comes from the widget");
+    }
+
+    @Test
+    public void aChangeOfTheWorkbenchThemeRestylesAnOpenScreen() throws Exception {
+        Browser browser = shown();
+        org.eclipse.swt.graphics.Color before = UiThread.call(() -> browser.getParent().getBackground());
+        try {
+            UiThread.call(() -> {
+                browser.getParent().setBackground(browser.getDisplay().getSystemColor(org.eclipse.swt.SWT.COLOR_BLACK));
+                // the system's own announcement that its settings changed, which SWT sends to a display's listeners with this method
+                try {
+                    java.lang.reflect.Method send = org.eclipse.swt.widgets.Display.class.getDeclaredMethod("sendEvent", int.class, org.eclipse.swt.widgets.Event.class);
+                    send.setAccessible(true);
+                    send.invoke(browser.getDisplay(), org.eclipse.swt.SWT.Settings, new org.eclipse.swt.widgets.Event());
+                } catch (ReflectiveOperationException cannot) {
+                    throw new IllegalStateException(cannot);
+                }
+                return null;
+            });
+            Await.found("the screen to turn dark", () -> "dark".equals(script(browser, "return document.documentElement.dataset.theme")) ? Optional.of(true) : Optional.empty());
+            assertEquals("#000000", script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"));
+        } finally {
+            UiThread.call(() -> {
+                browser.getParent().setBackground(before);
+                return null;
+            });
+        }
     }
 
     @Test
