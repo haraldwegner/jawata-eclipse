@@ -1,0 +1,68 @@
+// The screens' port for Eclipse (Sprint 28k, Amendment 3, Stage 25g), answered over the one bridge the SWT Browser gives.
+//
+// THE BRIDGE, two directions, both JSON text:
+//   page to Java   bridge.call(op): runs `jawataHostCall(text)` on the user interface thread and returns its answer at once, or null.
+//   Java to page   window.jawataHostDeliver(text) -> receive(message): {kind:'answer', ticket, ok, value|error} or {kind:'theme', ...}.
+//
+// Every call but the theme is a ticket answered later, off the interface thread: a script run from inside the page's own call waits on that call
+// and WebKit gives up after ten seconds. Only the theme is read at once, so a screen draws its first frame in the right colours.
+
+/** The calls of the port this host answers today. A call in neither list is a mistake the node test names. */
+export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'theme'];
+
+/** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
+export const NOT_YET = ['knowledgeStatus', 'experienceVerb', 'updateSettings', 'resolutionStatus', 'seatsView', 'seatChange', 'workflowView',
+  'brainsStatus', 'brainProbe', 'openDialog', 'saveDialog', 'version'];
+
+/** Applies the host's theme to the page; the screens' stylesheet reads these names. */
+function applyTheme(theme) {
+  const root = document.documentElement;
+  root.dataset.theme = theme.theme;
+  root.style.setProperty('--screen-background', theme.background);
+  root.style.setProperty('--screen-foreground', theme.foreground);
+  root.style.setProperty('--screen-font', theme.font);
+  root.style.setProperty('--screen-font-size', theme.fontSize);
+}
+
+/**
+ * @param {{ call(op: object): any }} bridge sends one op to Java and returns its parsed answer, or null
+ * @returns {{ port: import('@jawata/screens').ScreensPort, receive(message: any): void }}
+ */
+export function createEclipsePort(bridge) {
+  /** @type {Map<string, { resolve(value: any): void, reject(reason: Error): void }>} */
+  const tickets = new Map();
+  let nextTicket = 0;
+
+  const ask = (call, args) => new Promise((resolve, reject) => {
+    const ticket = `s${++nextTicket}`;
+    tickets.set(ticket, { resolve, reject });
+    bridge.call({ call, ticket, args });
+  });
+
+  const port = {
+    fieldStatus: () => ask('fieldStatus', {}),
+    fieldSetSilence: (silenced) => ask('fieldSetSilence', { silenced }),
+    theme() {
+      const theme = bridge.call({ call: 'theme' });
+      applyTheme(theme);
+      return theme.theme;
+    },
+  };
+  for (const name of NOT_YET) {
+    port[name] = () => Promise.reject(new Error(`${name} is not answered by this version of the Eclipse plug-in.`));
+  }
+
+  function receive(message) {
+    if (message.kind === 'theme') {
+      applyTheme(message);
+    } else if (message.kind === 'answer') {
+      const waiting = tickets.get(message.ticket);
+      if (waiting) {
+        tickets.delete(message.ticket);
+        if (message.ok) { waiting.resolve(message.value); } else { waiting.reject(new Error(message.error)); }
+      }
+    }
+  }
+
+  return { port, receive };
+}

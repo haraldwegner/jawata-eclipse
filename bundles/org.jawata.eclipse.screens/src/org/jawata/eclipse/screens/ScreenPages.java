@@ -26,12 +26,13 @@ final class ScreenPages {
      */
     static String urlOf(String screen) {
         Bundle bundle = Platform.getBundle(BUNDLE);
-        URL entry = bundle == null ? null : bundle.getEntry(PAGE);
-        if (entry == null) {
+        URL folder = bundle == null ? null : bundle.getEntry("page/");
+        if (folder == null || bundle.getEntry(PAGE) == null) {
             throw new IllegalStateException(BUNDLE + " carries no " + PAGE + ": scripts/build-screens-page.sh was not run");
         }
         try {
-            return Path.of(FileLocator.toFileURL(entry).getPath()).toUri() + "#" + screen;
+            // the folder, not index.html alone: copying one file out of a packed bundle leaves screens.js behind
+            return Path.of(FileLocator.toFileURL(folder).getPath()).resolve("index.html").toUri() + "#" + screen;
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }

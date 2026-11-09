@@ -257,6 +257,8 @@ fi
 bash "$here/scripts/fetch-engine.sh" > "$work/fetch-engine.out" 2>&1 || { fail "fetch-engine.sh: $(tail -1 "$work/fetch-engine.out")"; }
 # The chat's page, the same way (step 21.1): built from the jawata-chat commit chat.ref names; a failure fails the run.
 bash "$here/scripts/build-chat-page.sh" > "$work/build-chat-page.out" 2>&1 || { fail "build-chat-page.sh: $(tail -1 "$work/build-chat-page.out")"; }
+# jawata's screens, the same way: built from the jawata-chat commit screens.ref names.
+bash "$here/scripts/build-screens-page.sh" > "$work/build-screens-page.out" 2>&1 || { fail "build-screens-page.sh: $(tail -1 "$work/build-screens-page.out")"; }
 . "$here/scripts/lib-bundles.sh"
 # The released dist's files by symbolic name: the same bundle must be the same bytes, not merely some released file.
 declare -A released

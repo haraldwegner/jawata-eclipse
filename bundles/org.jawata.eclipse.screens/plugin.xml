@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <!-- Sprint 28k, Amendment 3: jawata's own screens, each a view the person opens from Window > Show View. The screen's name follows the class name. -->
+   <extension point="org.eclipse.ui.views">
+      <view id="org.jawata.eclipse.screens.reporting"
+            name="jawata Reporting"
+            category="org.jawata.eclipse.views"
+            class="org.jawata.eclipse.screens.ScreenView:reporting"
+            allowMultiple="false">
+         <description>The failures jawata recorded on this machine, whether any is worth reporting, and the switch for the reminders about them.</description>
+      </view>
+   </extension>
+</plugin>

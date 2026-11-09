@@ -1,0 +1,153 @@
+package org.jawata.eclipse.tests;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+
+import org.jawata.eclipse.screens.ScreenCalls;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+/** Plan Stage 25g (Amendment 3): what stands between a page and the engine, on a fake engine: tickets off the interface thread, polls that cost the recording nothing, and only named calls. */
+public class ScreenCallsTest {
+
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final String OK_PILE = "{\"success\":true,\"data\":{\"shapes\":[],\"silenced\":false}}";
+
+    private final List<String> toolCalls = new CopyOnWriteArrayList<>();
+    private final BlockingQueue<String> delivered = new LinkedBlockingQueue<>();
+    private final AtomicReference<Thread> ranOn = new AtomicReference<>();
+    private volatile String pile = OK_PILE;
+    private volatile String store = "{\"success\":true}";
+    private volatile long storeMillis;
+
+    private final ScreenCalls calls = new ScreenCalls((tool, arguments) -> {
+        ranOn.set(Thread.currentThread());
+        toolCalls.add(tool + " " + arguments);
+        if ("field".equals(tool)) {
+            return pile;
+        }
+        pause(storeMillis);
+        return store;
+    }, delivered::add, () -> "{\"theme\":\"dark\"}");
+
+    @AfterEach
+    void stop() {
+        calls.close();
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private JsonNode ask(String call, String args) throws Exception {
+        assertNull(calls.apply("{\"call\":\"" + call + "\",\"ticket\":\"t\",\"args\":" + args + "}"), "a call is answered later, not inside the page's call");
+        String answer = delivered.poll(20, TimeUnit.SECONDS);
+        assertTrue(answer != null, "the answer arrived");
+        return JSON.readTree(answer);
+    }
+
+    @Test
+    public void aCallIsAnsweredLaterAndOffTheCallingThread() throws Exception {
+        JsonNode answer = ask("fieldStatus", "{}");
+
+        assertEquals("answer", answer.path("kind").asText());
+        assertEquals("t", answer.path("ticket").asText());
+        assertTrue(answer.path("ok").asBoolean(), answer.toString());
+        assertNotEquals(Thread.currentThread(), ranOn.get(), "the engine was not called on the page's thread");
+    }
+
+    @Test
+    public void theThemeIsAnsweredAtOnce() {
+        assertEquals("{\"theme\":\"dark\"}", calls.apply("{\"call\":\"theme\"}"));
+    }
+
+    @Test
+    public void aPollIsAnsweredFromTheLastReading() throws Exception {
+        for (int poll = 0; poll < 20; poll++) {
+            ask("fieldStatus", "{}");
+        }
+        assertEquals(2, toolCalls.size(), "one reading, however many polls: " + toolCalls);
+    }
+
+    @Test
+    public void focusingTheViewReadsAgain() throws Exception {
+        ask("fieldStatus", "{}");
+        calls.refresh();
+        ask("fieldStatus", "{}");
+        assertEquals(4, toolCalls.size(), toolCalls.toString());
+    }
+
+    @Test
+    public void theWholeListIsAskedFor() throws Exception {
+        ask("fieldStatus", "{}");
+        assertTrue(toolCalls.get(0).startsWith("field ") && toolCalls.get(0).contains("\"limit\":1000000"), toolCalls.get(0));
+    }
+
+    @Test
+    public void theSwitchWritesAndThenReadsAgain() throws Exception {
+        ask("fieldStatus", "{}");
+        toolCalls.clear();
+
+        JsonNode answer = ask("fieldSetSilence", "{\"silenced\":true}");
+
+        assertTrue(answer.path("ok").asBoolean(), answer.toString());
+        assertEquals("field {\"action\":\"silence\",\"silenced\":true}", toolCalls.get(0));
+        assertEquals(3, toolCalls.size(), "the write and a fresh reading: " + toolCalls);
+    }
+
+    @Test
+    public void aCallNotNamedHereIsRefused() throws Exception {
+        JsonNode answer = ask("experienceVerb", "{\"verb\":\"wipe\"}");
+
+        assertFalse(answer.path("ok").asBoolean());
+        assertEquals("experienceVerb is not a call this page may make.", answer.path("error").asText());
+        assertEquals(List.of(), toolCalls, "the engine was not reached");
+    }
+
+    @Test
+    public void aFailedReadingIsSaidAndNotKept() throws Exception {
+        pile = "{\"success\":false,\"error\":{\"message\":\"no recording here\"}}";
+        JsonNode failed = ask("fieldStatus", "{}");
+        assertFalse(failed.path("ok").asBoolean());
+        assertEquals("no recording here", failed.path("error").asText());
+
+        pile = OK_PILE;
+        assertTrue(ask("fieldStatus", "{}").path("ok").asBoolean(), "the next poll reads again");
+    }
+
+    @Test
+    public void aStoreThatAnswersIsHealthyWithItsTime() throws Exception {
+        JsonNode store = ask("fieldStatus", "{}").path("value").path("store");
+        assertEquals("healthy", store.path("health").asText());
+        assertTrue(store.path("millis").isNumber(), store.toString());
+    }
+
+    @Test
+    public void aStoreThatDoesNotAnswerIsSaid() throws Exception {
+        store = "{\"success\":false,\"error\":{\"code\":\"KNOWLEDGE_UNAVAILABLE\"}}";
+        assertEquals("unavailable", ask("fieldStatus", "{}").path("value").path("store").path("health").asText());
+    }
+
+    @Test
+    public void aStoreSlowerThanARecallWaitsIsSlow() throws Exception {
+        storeMillis = 1300;
+        assertEquals("slow", ask("fieldStatus", "{}").path("value").path("store").path("health").asText());
+    }
+}
