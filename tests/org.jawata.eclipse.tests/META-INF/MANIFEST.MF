@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: jawata Eclipse tests
-Bundle-SymbolicName: org.jawata.eclipse.tests
+Bundle-SymbolicName: org.jawata.eclipse.tests;singleton:=true
 Bundle-Version: 0.1.0.qualifier
 Bundle-Vendor: Harald Wegner
 Bundle-RequiredExecutionEnvironment: JavaSE-21

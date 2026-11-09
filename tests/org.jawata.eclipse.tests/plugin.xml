@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?eclipse version="3.4"?>
+<plugin>
+   <!-- Plan Stage 25c (M0): a stub web page inside a real preference page and a real view, for ScreenInEclipseTest. -->
+   <extension point="org.eclipse.ui.preferencePages">
+      <page id="org.jawata.eclipse.tests.stubScreenPage" name="Stub screen" class="org.jawata.eclipse.tests.StubScreenPage"/>
+   </extension>
+   <extension point="org.eclipse.ui.views">
+      <view id="org.jawata.eclipse.tests.stubScreenView" name="Stub screen" class="org.jawata.eclipse.tests.StubScreenView" restorable="false"/>
+   </extension>
+</plugin>
