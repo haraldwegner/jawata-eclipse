@@ -203,15 +203,18 @@ public class ReportingScreenTest {
     public void theScreenSitsInTheEclipseTheme() throws Exception {
         Browser browser = shown();
         String theme = script(browser, "return document.documentElement.dataset.theme");
+        org.eclipse.swt.graphics.Color surface = UiThread.call(() -> browser.getParent().getBackground());
+        String expected = (surface.getRed() * 299 + surface.getGreen() * 587 + surface.getBlue() * 114) / 1000 < 128 ? "dark" : "light";
 
-        assertTrue(theme.equals("light") || theme.equals("dark"), theme);
-        assertFalse(script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')").isBlank(), "the colour comes from the widget");
+        assertEquals(expected, theme, "the screen is as light or dark as the surface it sits on");
+        assertEquals(String.format("#%02x%02x%02x", surface.getRed(), surface.getGreen(), surface.getBlue()),
+            script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"), "the colour comes from the widget");
     }
 
     @Test
     public void thePageCannotBeLedAwayFromItsFolder() throws Exception {
         Browser browser = shown();
-        script(browser, "window.location.href = 'https://example.org/'; return 1");
+        script(browser, "window.location.href = 'file:///etc/hostname'; return 1");
         Thread.sleep(1500);
 
         assertEquals(true, UiThread.call(() -> browser.getUrl().contains("#reporting")), "the page stayed where it was");
