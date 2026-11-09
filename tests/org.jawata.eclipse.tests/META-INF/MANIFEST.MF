@@ -30,7 +30,8 @@ Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.emf.ecore.xmi,
  org.jawata.eclipse,
  org.jawata.eclipse.chat,
- org.jawata.eclipse.terminal
+ org.jawata.eclipse.terminal,
+ org.jawata.eclipse.screens
 Import-Package: org.eclipse.core.commands.operations,
  org.eclipse.jdt.core.manipulation,
  org.eclipse.jface.text,

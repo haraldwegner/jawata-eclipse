@@ -42,7 +42,7 @@ Import-Package: org.eclipse.core.commands.operations,
  org.jawata.spi.lang;version="[1.0,2.0)",
  org.osgi.framework
 Export-Package: org.jawata.eclipse.commit;x-friends:="org.jawata.eclipse.tests",
- org.jawata.eclipse.access;x-friends:="org.jawata.eclipse.chat,org.jawata.eclipse.tests",
+ org.jawata.eclipse.access;x-friends:="org.jawata.eclipse.chat,org.jawata.eclipse.screens,org.jawata.eclipse.tests",
  org.jawata.eclipse.host;x-friends:="org.jawata.eclipse.tests",
  org.jawata.eclipse.imports;x-friends:="org.jawata.eclipse.tests",
  org.jawata.eclipse.java;x-friends:="org.jawata.eclipse.tests",

@@ -1,0 +1,18 @@
+Manifest-Version: 1.0
+Bundle-ManifestVersion: 2
+Bundle-Name: jawata screens
+Bundle-SymbolicName: org.jawata.eclipse.screens;singleton:=true
+Bundle-Version: 0.1.0.qualifier
+Bundle-Vendor: Harald Wegner
+Bundle-RequiredExecutionEnvironment: JavaSE-21
+Bundle-ActivationPolicy: lazy
+Automatic-Module-Name: org.jawata.eclipse.screens
+Require-Bundle: org.eclipse.core.runtime,
+ org.eclipse.ui
+Import-Package: com.fasterxml.jackson.core,
+ com.fasterxml.jackson.databind,
+ com.fasterxml.jackson.databind.node,
+ org.jawata.eclipse.access,
+ org.jawata.eclipse.chat,
+ org.osgi.framework
+Export-Package: org.jawata.eclipse.screens;x-friends:="org.jawata.eclipse.tests"

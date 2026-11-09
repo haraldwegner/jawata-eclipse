@@ -44,7 +44,7 @@ eclipse="$run/eclipse"
 out="$run/dogfood.out"
 echo "28k-dogfood: the engine inside Eclipse on the jawata-mcp clone; output in $out"
 (cd "$here" && JAWATA_DOGFOOD_REPO="$run/jawata-mcp" JAWATA_DOGFOOD_DIST="$dist" JAWATA_DOGFOOD_OUT="$run" \
-    xvfb-run -a mvn -B verify -pl releng/org.jawata.eclipse.target,bundles/org.jawata.eclipse,bundles/org.jawata.eclipse.chat,bundles/org.jawata.eclipse.terminal,tests/org.jawata.eclipse.tests -am \
+    xvfb-run -a mvn -B verify -pl releng/org.jawata.eclipse.target,bundles/org.jawata.eclipse,bundles/org.jawata.eclipse.chat,bundles/org.jawata.eclipse.terminal,bundles/org.jawata.eclipse.screens,tests/org.jawata.eclipse.tests -am \
     -Djawata.live=true -Dtest=DogfoodTest -DfailIfNoSpecifiedTests=false -Dsurefire.failIfNoSpecifiedTests=false \
     -Djawata.download="$eclipse" -Djawata.profile="epp.package.java" -Djawata.product="org.eclipse.epp.package.java.product") > "$out" 2>&1
 rc=$?

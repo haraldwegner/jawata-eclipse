@@ -48,7 +48,7 @@ mkdir -p "$config" && cp "$HOME/.claude/.credentials.json" "$config/.credentials
 out="$run/live-turn.out"
 echo "28k-live-turn: one real agent turn, three prompts; output in $out"
 (cd "$here" && JAWATA_LIVE_CONFIG_DIR="$config" JAWATA_LIVE_NPX="$npx" JAWATA_LIVE_MODEL="${JAWATA_LIVE_MODEL:-claude-haiku-5-5}" \
-    xvfb-run -a mvn -B verify -pl releng/org.jawata.eclipse.target,bundles/org.jawata.eclipse,bundles/org.jawata.eclipse.chat,bundles/org.jawata.eclipse.terminal,tests/org.jawata.eclipse.tests -am \
+    xvfb-run -a mvn -B verify -pl releng/org.jawata.eclipse.target,bundles/org.jawata.eclipse,bundles/org.jawata.eclipse.chat,bundles/org.jawata.eclipse.terminal,bundles/org.jawata.eclipse.screens,tests/org.jawata.eclipse.tests -am \
     -Djawata.live=true -Dtest="${JAWATA_LIVE_TEST:-LiveTurnTest}" -DfailIfNoSpecifiedTests=false -Dsurefire.failIfNoSpecifiedTests=false \
     -Djawata.download="$eclipse" -Djawata.profile="epp.package.java" -Djawata.product="org.eclipse.epp.package.java.product") > "$out" 2>&1
 rc=$?

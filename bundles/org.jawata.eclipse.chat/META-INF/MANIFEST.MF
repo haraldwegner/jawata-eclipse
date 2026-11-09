@@ -17,4 +17,4 @@ Import-Package: com.fasterxml.jackson.core,
  org.jawata.eclipse.access,
  org.osgi.framework,
  org.osgi.service.prefs
-Export-Package: org.jawata.eclipse.chat;x-friends:="org.jawata.eclipse.tests"
+Export-Package: org.jawata.eclipse.chat;x-friends:="org.jawata.eclipse.screens,org.jawata.eclipse.tests"

@@ -31,7 +31,7 @@ has() {  # $1 folder  $2 file-name prefix, with the version following
 for id in org.jawata.eclipse.feature org.jawata.engine.feature; do
     if has features "$id" "$(printf '%s' "$version" | sed 's/\./\\./g')"; then ok "feature $id $version.*"; else bad "feature $id at $version is not in features/ ($(ls "$site/features" 2>/dev/null | tr '\n' ' '))"; fi
 done
-for id in org.jawata.eclipse org.jawata.eclipse.chat org.jawata.eclipse.terminal; do
+for id in org.jawata.eclipse org.jawata.eclipse.chat org.jawata.eclipse.terminal org.jawata.eclipse.screens; do
     if has plugins "$id" "$(printf '%s' "$version" | sed 's/\./\\./g')"; then ok "plug-in $id $version.*"; else bad "plug-in $id at $version is not in plugins/"; fi
 done
 for id in org.jawata.spi org.jawata.core org.jawata.mcp org.jawata.catalogue; do
