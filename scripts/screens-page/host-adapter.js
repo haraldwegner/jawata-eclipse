@@ -9,10 +9,11 @@
 // and WebKit gives up after ten seconds. Only the theme is read at once, so a screen draws its first frame in the right colours.
 
 /** The calls of the port this host answers today. A call in neither list is a mistake the node test names. */
-export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'experienceVerb', 'openDialog', 'saveDialog', 'theme'];
+export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'experienceVerb', 'openDialog', 'saveDialog', 'seatsView', 'seatChange',
+  'workflowView', 'brainsStatus', 'brainProbe', 'theme'];
 
 /** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
-export const NOT_YET = ['updateSettings', 'resolutionStatus', 'seatsView', 'seatChange', 'workflowView', 'brainsStatus', 'brainProbe', 'version'];
+export const NOT_YET = ['updateSettings', 'resolutionStatus', 'version'];
 
 /** Applies the host's theme to the page; the screens' stylesheet reads these names. */
 function applyTheme(theme) {
@@ -45,6 +46,12 @@ export function createEclipsePort(bridge) {
     knowledgeStatus: () => ask('knowledgeStatus', {}),
     // the host keeps the list of store actions and asks the person before a destructive one; a no is answered { cancelled: true }
     experienceVerb: (verb, args) => ask('experienceVerb', { verb, args }),
+    // the Seats and Workflow pages of Preferences: the host holds every change until the page's Apply and answers the seats as they would be
+    seatsView: () => ask('seatsView', {}),
+    seatChange: (seat, change) => ask('seatChange', { seat, change }),
+    workflowView: () => ask('workflowView', {}),
+    brainsStatus: (ids) => ask('brainsStatus', { ids }),
+    brainProbe: (brain, model) => ask('brainProbe', { brain, model }),
     openDialog: (options) => ask('openDialog', { options }),
     saveDialog: (options) => ask('saveDialog', { options }),
     theme() {

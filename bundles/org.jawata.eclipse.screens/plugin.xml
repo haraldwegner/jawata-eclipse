@@ -18,4 +18,15 @@
          <description>Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.</description>
       </view>
    </extension>
+   <!-- Stage 25j: the Seats and Workflow screens as pages of Preferences under jawata; a change waits for Apply, and Cancel takes it back. -->
+   <extension point="org.eclipse.ui.preferencePages">
+      <page id="org.jawata.eclipse.screens.seats"
+            name="Seats"
+            category="org.jawata.eclipse.preferences.jawata"
+            class="org.jawata.eclipse.screens.ScreenPreferencePage:seats"/>
+      <page id="org.jawata.eclipse.screens.workflow"
+            name="Workflow"
+            category="org.jawata.eclipse.preferences.jawata"
+            class="org.jawata.eclipse.screens.ScreenPreferencePage:workflow"/>
+   </extension>
 </plugin>
