@@ -167,6 +167,23 @@ public class ScreenCallsTest {
     }
 
     @Test
+    public void aSwitchTheEngineNeverAnswersIsSaidAfterTheDeadline() throws Exception {
+        // only the call's own deadline bounds a write: the reading's time limit does not reach it
+        try (ScreenCalls hung = new ScreenCalls((tool, arguments) -> {
+            if (arguments.contains("silence")) {
+                pause(20_000);
+            }
+            return OK_PILE;
+        }, delivered::add, () -> "{}").withDeadline(java.time.Duration.ofSeconds(1))) {
+            assertNull(hung.apply("{\"call\":\"fieldSetSilence\",\"ticket\":\"t\",\"args\":{\"silenced\":true}}"));
+
+            String answer = delivered.poll(10, TimeUnit.SECONDS);
+            assertTrue(answer != null, "the page was told, and its switch not left waiting for ever");
+            assertTrue(JSON.readTree(answer).path("error").asText().contains("did not answer within 1 seconds"), answer);
+        }
+    }
+
+    @Test
     public void aSwitchThatIsNeitherTrueNorFalseIsRefusedAndNothingIsWritten() throws Exception {
         JsonNode answer = ask("fieldSetSilence", "{}");
 
