@@ -2,7 +2,7 @@
 // Java is reached over the two functions the SWT Browser gives this page, nothing else:
 //   window.jawataHostCall(text) -> text|null   defined by the Java side; answers at once
 //   window.jawataHostDeliver(text)             defined here; Java calls it with each event for the page
-// THE PAGE'S HANDLE (window.jawataScreensPage): { refresh }, for a test to ask the screen to re-read as its timer does.
+// THE PAGE'S HANDLE (window.jawataScreensPage): { refresh }, which a focus of the view calls, and a test to ask the screen to re-read.
 import { mountScreen } from '@jawata/screens';
 import { createEclipsePort } from './host-adapter.js';
 
@@ -21,9 +21,17 @@ window.jawataHostDeliver = (text) => { early.push(JSON.parse(text)); };
 
 function start() {
   const { port, receive } = createEclipsePort(bridge);
-  window.jawataHostDeliver = (text) => { receive(JSON.parse(text)); };
-  early.splice(0).forEach(receive);
+  // the view was focused: the screen reads again, as its own timer would; any other event is the port's
+  const onEvent = (message) => {
+    if (message.kind === 'focused') {
+      void window.jawataScreensPage?.refresh();
+    } else {
+      receive(message);
+    }
+  };
   window.jawataScreensPage = mountScreen(root, port, decodeURIComponent(window.location.hash.slice(1)));
+  window.jawataHostDeliver = (text) => { onEvent(JSON.parse(text)); };
+  early.splice(0).forEach(onEvent);
 }
 
 if (window.jawataHostCall) {

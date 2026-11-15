@@ -33,7 +33,7 @@ public class ScreenCallsTest {
     private volatile String store = "{\"success\":true}";
     private volatile long storeMillis;
 
-    private final ScreenCalls calls = new ScreenCalls((tool, arguments) -> {
+    private final ScreenCalls calls = new ScreenCalls(new org.jawata.eclipse.screens.ReportingCalls((tool, arguments) -> {
         ranOn.set(Thread.currentThread());
         toolCalls.add(tool + " " + arguments);
         if ("field".equals(tool)) {
@@ -41,7 +41,7 @@ public class ScreenCallsTest {
         }
         pause(storeMillis);
         return store;
-    }, delivered::add, () -> "{\"theme\":\"dark\"}");
+    }), delivered::add, () -> "{\"theme\":\"dark\"}");
 
     @AfterEach
     void stop() {
@@ -152,10 +152,10 @@ public class ScreenCallsTest {
 
     @Test
     public void anEngineThatNeverAnswersIsSaidAfterTheDeadline() throws Exception {
-        try (ScreenCalls hung = new ScreenCalls((tool, arguments) -> {
+        try (ScreenCalls hung = new ScreenCalls(new org.jawata.eclipse.screens.ReportingCalls((tool, arguments) -> {
             pause(20_000);
             return OK_PILE;
-        }, delivered::add, () -> "{}").withDeadline(java.time.Duration.ofSeconds(1))) {
+        }, java.time.Duration.ofSeconds(1)), delivered::add, () -> "{}")) {
             assertNull(hung.apply("{\"call\":\"fieldStatus\",\"ticket\":\"t\",\"args\":{}}"));
 
             String answer = delivered.poll(10, TimeUnit.SECONDS);
@@ -169,12 +169,12 @@ public class ScreenCallsTest {
     @Test
     public void aSwitchTheEngineNeverAnswersIsSaidAfterTheDeadline() throws Exception {
         // only the call's own deadline bounds a write: the reading's time limit does not reach it
-        try (ScreenCalls hung = new ScreenCalls((tool, arguments) -> {
+        try (ScreenCalls hung = new ScreenCalls(new org.jawata.eclipse.screens.ReportingCalls((tool, arguments) -> {
             if (arguments.contains("silence")) {
                 pause(20_000);
             }
             return OK_PILE;
-        }, delivered::add, () -> "{}").withDeadline(java.time.Duration.ofSeconds(1))) {
+        }, java.time.Duration.ofSeconds(1)), delivered::add, () -> "{}")) {
             assertNull(hung.apply("{\"call\":\"fieldSetSilence\",\"ticket\":\"t\",\"args\":{\"silenced\":true}}"));
 
             String answer = delivered.poll(10, TimeUnit.SECONDS);

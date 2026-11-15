@@ -3,6 +3,13 @@
 <plugin>
    <!-- Sprint 28k, Amendment 3: jawata's own screens, each a view the person opens from Window > Show View. The screen's name follows the class name. -->
    <extension point="org.eclipse.ui.views">
+      <view id="org.jawata.eclipse.screens.memory"
+            name="jawata Memory"
+            category="org.jawata.eclipse.views"
+            class="org.jawata.eclipse.screens.ScreenView:memory"
+            allowMultiple="false">
+         <description>What your agents have learned: load your memory files, back the store up, put a version back, accept or retire what it holds.</description>
+      </view>
       <view id="org.jawata.eclipse.screens.reporting"
             name="jawata Reporting"
             category="org.jawata.eclipse.views"

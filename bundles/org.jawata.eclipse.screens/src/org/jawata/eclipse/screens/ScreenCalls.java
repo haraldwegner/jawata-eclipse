@@ -2,6 +2,7 @@ package org.jawata.eclipse.screens;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ExecutionException;
@@ -9,9 +10,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -19,58 +20,45 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 /**
- * Answers the calls of one web screen (Sprint 28k, Amendment 3, Stage 25g). Two rules hold it together. A call is a ticket answered later, off
- * the interface thread; only the theme is answered at once, because a call answered inside the page's own call waits on that call and the browser
- * gives up after ten seconds. And a page left open must not write into the recording it shows: every tool call appends a row to that recording, so
- * the page's polls are answered from the last reading, which is taken again only when the view is focused or something the page did changed it.
- * Only the calls named here can reach the engine.
+ * Takes the calls of one web screen (Sprint 28k, Amendment 3). A call is a ticket answered later, off the interface thread; only the theme is
+ * answered at once, because a call answered inside the page's own call waits on that call and the browser gives up after ten seconds. A call
+ * that needs the person's yes asks first, and only then does its deadline start, after which the page is told the engine did not answer; a
+ * call the screen does not name never reaches the engine. What each call does is the screen's ({@link Screen}).
  */
 public final class ScreenCalls implements Function<String, String>, AutoCloseable {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    /** Every shape, never a cut of the list. */
-    private static final String PILE = "{\"action\":\"pile\",\"limit\":1000000}";
-    /** A cue nothing will match, so the answer is the store speaking and not this machine's own content. */
-    private static final String STORE_CHECK = "{\"kind\":\"recall\",\"lane\":\"experience\",\"symptom\":\"jawata screen store check\",\"budget_ms\":10000}";
-    /** Slower than this and a recall has already given up by the time it answers. */
-    private static final long STORE_SLOW_MILLIS = 1200;
-    /** How long an engine call may take before the page is told it did not answer; an engine that hangs must not hold a screen's switch or its reading for ever. */
-    private static final Duration DEADLINE = Duration.ofSeconds(30);
-    /** A failed reading is kept this long, so a page polling every few seconds does not write a new failure into the recording each time. */
-    private static final long RETRY_AFTER_MILLIS = 15_000;
 
-    private final BiFunction<String, String, String> engine;
+    private final Screen screen;
     private final Consumer<String> deliver;
     private final Supplier<String> theme;
+    private final Predicate<String> ask;
     private final ExecutorService workers = Executors.newVirtualThreadPerTaskExecutor();
-    private volatile Duration deadline = DEADLINE;
-    /** Touched while holding this object's lock. */
-    private CompletableFuture<JsonNode> reading;
-    /** When the reading above was started; touched while holding this object's lock. */
-    private long startedAt;
 
     /**
-     * Answers one screen's calls.
+     * Takes the calls of a screen whose calls ask the person nothing; a question would be answered no.
      *
-     * @param engine  runs one tool, given and answering JSON text
+     * @param screen  what the screen's calls do
      * @param deliver sends one event to the page, from any thread
      * @param theme   the theme as it is now, as JSON text; asked on the interface thread
      */
-    public ScreenCalls(BiFunction<String, String, String> engine, Consumer<String> deliver, Supplier<String> theme) {
-        this.engine = engine;
-        this.deliver = deliver;
-        this.theme = theme;
+    public ScreenCalls(Screen screen, Consumer<String> deliver, Supplier<String> theme) {
+        this(screen, deliver, theme, question -> false);
     }
 
     /**
-     * Sets how long an engine call may take before the page is told it did not answer; the default is thirty seconds.
+     * Takes one screen's calls.
      *
-     * @param limit the longest wait
-     * @return this
+     * @param screen  what the screen's calls do
+     * @param deliver sends one event to the page, from any thread
+     * @param theme   the theme as it is now, as JSON text; asked on the interface thread
+     * @param ask     puts a question to the person and answers whether they said yes; called off the interface thread, before a call's deadline
      */
-    public ScreenCalls withDeadline(Duration limit) {
-        this.deadline = limit;
-        return this;
+    public ScreenCalls(Screen screen, Consumer<String> deliver, Supplier<String> theme, Predicate<String> ask) {
+        this.screen = screen;
+        this.deliver = deliver;
+        this.theme = theme;
+        this.ask = ask;
     }
 
     /**
@@ -93,98 +81,56 @@ public final class ScreenCalls implements Function<String, String>, AutoCloseabl
         }
         String ticket = call.path("ticket").asText();
         JsonNode args = call.path("args");
-        workers.execute(() -> deliver.accept(withinDeadline(ticket, name, args).toString()));
+        workers.execute(() -> deliver.accept(answer(ticket, name, args).toString()));
         return null;
     }
 
-    /** The answer, or after the deadline the words that the engine did not answer; the engine's own call is left to end on its own thread. */
-    private ObjectNode withinDeadline(String ticket, String name, JsonNode args) {
-        CompletableFuture<ObjectNode> call = CompletableFuture.supplyAsync(() -> answer(ticket, name, args), workers);
+    /**
+     * The answer; {@code {cancelled: true}} when the person said no to the call's question; or after the call's deadline the words that the
+     * engine did not answer. The engine's own work is left to end on its own thread.
+     */
+    private ObjectNode answer(String ticket, String name, JsonNode args) {
+        ScreenCall known = screen.calls().get(name);
+        if (known == null) {
+            return failure(ticket, name + " is not a call this page may make.");
+        }
+        Duration deadline;
         try {
-            return call.get(deadline.toMillis(), TimeUnit.MILLISECONDS);
+            Optional<String> question = known.question().apply(args);
+            if (question.isPresent() && !ask.test(question.get())) {
+                return answered(ticket, JSON.createObjectNode().put("cancelled", true));
+            }
+            deadline = known.deadline().apply(args);
+        } catch (RuntimeException refused) {
+            return failure(ticket, String.valueOf(refused.getMessage()));
+        }
+        CompletableFuture<JsonNode> work = CompletableFuture.supplyAsync(() -> known.answer().apply(args), workers);
+        try {
+            return answered(ticket, work.get(deadline.toMillis(), TimeUnit.MILLISECONDS));
         } catch (TimeoutException late) {
             return failure(ticket, "The engine did not answer within " + deadline.toSeconds() + " seconds.");
-        } catch (ExecutionException | InterruptedException unexpected) {
-            return failure(ticket, String.valueOf(unexpected.getMessage()));
+        } catch (ExecutionException failed) {
+            Throwable cause = failed.getCause() instanceof CompletionException wrapped && wrapped.getCause() != null ? wrapped.getCause() : failed.getCause();
+            return failure(ticket, cause instanceof TimeoutException ? "The engine did not answer in time." : String.valueOf(cause.getMessage()));
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return failure(ticket, "The answer was cancelled.");
         }
+    }
+
+    private static ObjectNode answered(String ticket, JsonNode value) {
+        ObjectNode message = JSON.createObjectNode().put("kind", "answer").put("ticket", ticket).put("ok", true);
+        message.set("value", value);
+        return message;
     }
 
     private static ObjectNode failure(String ticket, String words) {
         return JSON.createObjectNode().put("kind", "answer").put("ticket", ticket).put("ok", false).put("error", words);
     }
 
-    private ObjectNode answer(String ticket, String name, JsonNode args) {
-        ObjectNode message = JSON.createObjectNode().put("kind", "answer").put("ticket", ticket);
-        try {
-            JsonNode value = switch (name) {
-                case "fieldStatus" -> lastReading();
-                case "fieldSetSilence" -> setSilence(switched(args));
-                default -> throw new IllegalArgumentException(name + " is not a call this page may make.");
-            };
-            return message.put("ok", true).set("value", value);
-        } catch (RuntimeException failed) {
-            Throwable cause = failed instanceof CompletionException && failed.getCause() != null ? failed.getCause() : failed;
-            return message.put("ok", false).put("error", cause instanceof TimeoutException ? "The engine did not answer in time." : String.valueOf(cause.getMessage()));
-        }
-    }
-
-    /** The page's switch as the host takes it: only true or false, because a missing value read as false would switch the reminders back on. */
-    private static boolean switched(JsonNode args) {
-        JsonNode silenced = args.path("silenced");
-        if (!silenced.isBoolean()) {
-            throw new IllegalArgumentException("fieldSetSilence needs silenced, true or false.");
-        }
-        return silenced.asBoolean();
-    }
-
-    /** The view was focused: the next call reads again. */
-    public synchronized void refresh() {
-        reading = null;
-    }
-
-    private JsonNode lastReading() {
-        return currentReading().join();
-    }
-
-    private synchronized CompletableFuture<JsonNode> currentReading() {
-        boolean failedLongAgo = reading != null && reading.isCompletedExceptionally() && System.currentTimeMillis() - startedAt > RETRY_AFTER_MILLIS;
-        if (reading == null || failedLongAgo) {
-            startedAt = System.currentTimeMillis();
-            reading = CompletableFuture.supplyAsync(this::read, workers).orTimeout(deadline.toMillis(), TimeUnit.MILLISECONDS);
-        }
-        return reading;
-    }
-
-    private JsonNode read() {
-        ObjectNode status = JSON.createObjectNode();
-        status.set("pile", answered(tree(engine.apply("field", PILE))).path("data"));
-        long started = System.nanoTime();
-        JsonNode store = tree(engine.apply("experience", STORE_CHECK));
-        long millis = (System.nanoTime() - started) / 1_000_000;
-        String health = !store.path("success").asBoolean() ? "unavailable" : millis > STORE_SLOW_MILLIS ? "slow" : "healthy";
-        status.putObject("store").put("health", health).put("millis", millis);
-        return status;
-    }
-
-    private JsonNode setSilence(boolean silenced) {
-        answered(tree(engine.apply("field", JSON.createObjectNode().put("action", "silence").put("silenced", silenced).toString())));
-        refresh();
-        return lastReading();
-    }
-
-    private static JsonNode answered(JsonNode response) {
-        if (!response.path("success").asBoolean()) {
-            throw new IllegalStateException(response.path("error").path("message").asText("The engine did not answer."));
-        }
-        return response;
-    }
-
-    private static JsonNode tree(String text) {
-        try {
-            return JSON.readTree(text);
-        } catch (IOException unreadable) {
-            throw new IllegalStateException("The engine's answer could not be read.", unreadable);
-        }
+    /** The view was focused: the screen takes a fresh reading next time it is asked. */
+    public void refresh() {
+        screen.focused();
     }
 
     /** Stops taking calls: the view has closed. Never waits, because it runs on the interface thread; a call still running ends on its own. */

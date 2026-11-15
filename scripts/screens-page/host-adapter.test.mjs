@@ -24,10 +24,11 @@ test('every call of the port is answered or declared not yet, and in only one li
 });
 
 test('the calls this adapter answers are the calls the Java host names, so neither side is told "not a call this page may make"', async () => {
-  const { readFileSync } = await import('node:fs');
-  const java = readFileSync(new URL('../../bundles/org.jawata.eclipse.screens/src/org/jawata/eclipse/screens/ScreenCalls.java', import.meta.url), 'utf8');
-  const named = [...java.matchAll(/case "(\w+)" ->/g)].map(m => m[1]).sort();
-  assert.deepEqual(named, ANSWERED.filter(name => name !== 'theme').sort(), 'the host answers a call by name; the theme is its own line');
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const folder = new URL('../../bundles/org.jawata.eclipse.screens/src/org/jawata/eclipse/screens/', import.meta.url);
+  const java = readdirSync(folder).filter(file => file.endsWith('.java')).map(file => readFileSync(new URL(file, folder), 'utf8')).join('\n');
+  const named = [...java.matchAll(/"(\w+)", new ScreenCall\(/g)].map(m => m[1]).sort();
+  assert.deepEqual(named, ANSWERED.filter(name => name !== 'theme').sort(), 'every screen names its calls; the theme is the host\'s own line');
 });
 
 test('the adapter has a function for every call of the port', () => {
@@ -83,4 +84,19 @@ test('a theme event from the host restyles the page', () => {
   receive({ kind: 'theme', theme: 'light', background: '#fafafa', foreground: '#000000', font: 'x', fontSize: '9pt' });
   assert.equal(root.dataset.theme, 'light');
   assert.equal(root.style.props['--screen-background'], '#fafafa');
+});
+
+test('a store action crosses as its verb and arguments, which the Java host checks against its own list', async () => {
+  const bridge = fakeBridge();
+  const { port, receive } = createEclipsePort(bridge);
+  const wipe = port.experienceVerb('wipe', {});
+  const save = port.saveDialog({ title: 'Export memory store', name: 'x.json', extensions: ['json'] });
+  assert.deepEqual(bridge.sent.map(({ call, args }) => ({ call, args })), [
+    { call: 'experienceVerb', args: { verb: 'wipe', args: {} } },
+    { call: 'saveDialog', args: { options: { title: 'Export memory store', name: 'x.json', extensions: ['json'] } } },
+  ]);
+  receive({ kind: 'answer', ticket: bridge.sent[0].ticket, ok: true, value: { cancelled: true } });
+  receive({ kind: 'answer', ticket: bridge.sent[1].ticket, ok: true, value: null });
+  assert.deepEqual(await wipe, { cancelled: true });
+  assert.equal(await save, null, 'a cancelled dialog is null, as the port says');
 });

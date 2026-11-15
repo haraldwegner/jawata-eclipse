@@ -2,17 +2,17 @@
 //
 // THE BRIDGE, two directions, both JSON text:
 //   page to Java   bridge.call(op): runs `jawataHostCall(text)` on the user interface thread and returns its answer at once, or null.
-//   Java to page   window.jawataHostDeliver(text) -> receive(message): {kind:'answer', ticket, ok, value|error} or {kind:'theme', ...}.
+//   Java to page   window.jawataHostDeliver(text) -> receive(message): {kind:'answer', ticket, ok, value|error}, {kind:'theme', ...}, or
+//                  {kind:'focused'} when the view was focused, which the entry turns into a fresh reading of the screen.
 //
 // Every call but the theme is a ticket answered later, off the interface thread: a script run from inside the page's own call waits on that call
 // and WebKit gives up after ten seconds. Only the theme is read at once, so a screen draws its first frame in the right colours.
 
 /** The calls of the port this host answers today. A call in neither list is a mistake the node test names. */
-export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'theme'];
+export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'experienceVerb', 'openDialog', 'saveDialog', 'theme'];
 
 /** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
-export const NOT_YET = ['knowledgeStatus', 'experienceVerb', 'updateSettings', 'resolutionStatus', 'seatsView', 'seatChange', 'workflowView',
-  'brainsStatus', 'brainProbe', 'openDialog', 'saveDialog', 'version'];
+export const NOT_YET = ['updateSettings', 'resolutionStatus', 'seatsView', 'seatChange', 'workflowView', 'brainsStatus', 'brainProbe', 'version'];
 
 /** Applies the host's theme to the page; the screens' stylesheet reads these names. */
 function applyTheme(theme) {
@@ -42,6 +42,11 @@ export function createEclipsePort(bridge) {
   const port = {
     fieldStatus: () => ask('fieldStatus', {}),
     fieldSetSilence: (silenced) => ask('fieldSetSilence', { silenced }),
+    knowledgeStatus: () => ask('knowledgeStatus', {}),
+    // the host keeps the list of store actions and asks the person before a destructive one; a no is answered { cancelled: true }
+    experienceVerb: (verb, args) => ask('experienceVerb', { verb, args }),
+    openDialog: (options) => ask('openDialog', { options }),
+    saveDialog: (options) => ask('saveDialog', { options }),
     theme() {
       const theme = bridge.call({ call: 'theme' });
       applyTheme(theme);

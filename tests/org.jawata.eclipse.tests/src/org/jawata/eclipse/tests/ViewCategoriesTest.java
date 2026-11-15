@@ -24,7 +24,8 @@ public class ViewCategoriesTest {
             .filter(category -> "jawata".equals(category.getLabel())).toList());
         assertEquals(1, groups.size(), "groups named jawata in Show View: " + groups.stream().map(IViewCategory::getId).toList());
         Set<String> views = UiThread.call(() -> Arrays.stream(groups.get(0).getViews()).map(view -> view.getId()).collect(Collectors.toSet()));
-        for (String expected : new String[] { "org.jawata.eclipse.chat.view", "org.jawata.eclipse.terminal.view", "org.jawata.eclipse.commit.view" }) {
+        for (String expected : new String[] { "org.jawata.eclipse.chat.view", "org.jawata.eclipse.terminal.view", "org.jawata.eclipse.commit.view",
+            "org.jawata.eclipse.screens.memory", "org.jawata.eclipse.screens.reporting" }) {
             assertTrue(views.contains(expected), expected + " is in the jawata group: " + views);
         }
     }
