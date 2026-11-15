@@ -69,4 +69,20 @@ public class EngineRunsInEclipseTest {
         assertTrue(host.directories().workspaceRoot().orElseThrow().startsWith(state),
             "workspace root: " + host.directories().workspaceRoot());
     }
+
+    /** Plan Stage 25b (D15): with no studio beside it, an agent brain the person did not set is the one this machine supplies. */
+    @Test
+    public void theAgentBrainsNobodySetAreTheMachinesOwn() throws Exception {
+        EclipseEngine engine = Await.found("the workbench started the engine", EngineStartup::running);
+        org.jawata.spi.host.EngineSettings settings = engine.engine().orElseThrow().api().settings();
+        org.eclipse.core.runtime.preferences.IEclipsePreferences chosen =
+            org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode(EclipseEngine.PLUGIN_ID);
+        for (String key : org.jawata.mcp.engine.MachineAgents.KEYS) {
+            if (chosen.get(key, null) == null && System.getProperty(key) == null) {
+                assertEquals(org.jawata.mcp.engine.MachineAgents.setting(key), settings.get(key), key);
+            }
+        }
+        assertEquals(java.util.Optional.of("true"), settings.get(org.jawata.mcp.engine.SettingKeys.SEATS_SEALED.name()),
+            "the plug-in hires only the seats sealed in its engine");
+    }
 }
