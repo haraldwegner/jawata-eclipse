@@ -17,7 +17,9 @@
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")/.." && pwd)"
-chat="${JAWATA_CHAT:-$here/../jawata-chat}"
+# JAWATA_CHAT_SCREENS names the checkout at screens.ref when JAWATA_CHAT is a checkout at chat.ref: the two files may name two commits until
+# the branch of this work is merged, and one checkout cannot be at both.
+chat="${JAWATA_CHAT_SCREENS:-${JAWATA_CHAT:-$here/../jawata-chat}}"
 webpack_version="5.112.0"
 webpack_cli_version="5.1.4"
 page="$here/bundles/org.jawata.eclipse.screens/page"

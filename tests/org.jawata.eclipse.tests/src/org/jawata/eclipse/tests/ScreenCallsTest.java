@@ -134,14 +134,44 @@ public class ScreenCallsTest {
     }
 
     @Test
-    public void aFailedReadingIsSaidAndNotKept() throws Exception {
+    public void aFailedReadingIsSaidAndNotRetriedAtOnce() throws Exception {
         pile = "{\"success\":false,\"error\":{\"message\":\"no recording here\"}}";
         JsonNode failed = ask("fieldStatus", "{}");
         assertFalse(failed.path("ok").asBoolean());
         assertEquals("no recording here", failed.path("error").asText());
+        int calls = toolCalls.size();
 
         pile = OK_PILE;
-        assertTrue(ask("fieldStatus", "{}").path("ok").asBoolean(), "the next poll reads again");
+        JsonNode again = ask("fieldStatus", "{}");
+        assertFalse(again.path("ok").asBoolean(), "a page polling every few seconds is told the same, and writes no new failure into the recording");
+        assertEquals(calls, toolCalls.size(), "the engine was not asked again: " + toolCalls);
+
+        this.calls.refresh();
+        assertTrue(ask("fieldStatus", "{}").path("ok").asBoolean(), "focusing the view reads again");
+    }
+
+    @Test
+    public void anEngineThatNeverAnswersIsSaidAfterTheDeadline() throws Exception {
+        try (ScreenCalls hung = new ScreenCalls((tool, arguments) -> {
+            pause(20_000);
+            return OK_PILE;
+        }, delivered::add, () -> "{}").withDeadline(java.time.Duration.ofSeconds(1))) {
+            assertNull(hung.apply("{\"call\":\"fieldStatus\",\"ticket\":\"t\",\"args\":{}}"));
+
+            String answer = delivered.poll(10, TimeUnit.SECONDS);
+            assertTrue(answer != null, "the page was told, and not left waiting for ever");
+            JsonNode said = JSON.readTree(answer);
+            assertFalse(said.path("ok").asBoolean());
+            assertTrue(said.path("error").asText().contains("did not answer"), said.toString());
+        }
+    }
+
+    @Test
+    public void aSwitchThatIsNeitherTrueNorFalseIsRefusedAndNothingIsWritten() throws Exception {
+        JsonNode answer = ask("fieldSetSilence", "{}");
+
+        assertFalse(answer.path("ok").asBoolean(), "a missing value read as false would switch the reminders back on");
+        assertEquals(List.of(), toolCalls, "the engine was not reached");
     }
 
     @Test

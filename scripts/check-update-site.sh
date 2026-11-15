@@ -6,7 +6,7 @@
 #   - it is a p2 repository (content and artifacts, jar or xz);
 #   - the jawata feature and the engine feature are in features/ at the version given (<version>.<qualifier>), and the metadata names the
 #     jawata feature group at that version;
-#   - the three plug-ins (org.jawata.eclipse, .chat, .terminal) are in plugins/ at that version;
+#   - the four plug-ins (org.jawata.eclipse, .chat, .terminal, .screens) are in plugins/ at that version;
 #   - the engine's bundles and the two libraries are in plugins/ at the versions engine.version and the engine feature name;
 #   - none of the bundles Eclipse brings itself is shipped (JDT, LTK, SWT, JFace, an slf4j provider, jdtpatch, resident: contract section 16).
 # It does NOT install the site into an Eclipse; scripts/28k-e2e.sh does that and needs the engine checkout.

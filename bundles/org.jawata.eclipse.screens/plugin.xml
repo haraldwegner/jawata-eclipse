@@ -8,7 +8,7 @@
             category="org.jawata.eclipse.views"
             class="org.jawata.eclipse.screens.ScreenView:reporting"
             allowMultiple="false">
-         <description>The failures jawata recorded on this machine, whether any is worth reporting, and the switch for the reminders about them.</description>
+         <description>Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.</description>
       </view>
    </extension>
 </plugin>

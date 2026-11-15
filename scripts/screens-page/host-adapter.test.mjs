@@ -23,6 +23,13 @@ test('every call of the port is answered or declared not yet, and in only one li
   assert.equal(new Set([...ANSWERED, ...NOT_YET]).size, names.length, 'no call is in both');
 });
 
+test('the calls this adapter answers are the calls the Java host names, so neither side is told "not a call this page may make"', async () => {
+  const { readFileSync } = await import('node:fs');
+  const java = readFileSync(new URL('../../bundles/org.jawata.eclipse.screens/src/org/jawata/eclipse/screens/ScreenCalls.java', import.meta.url), 'utf8');
+  const named = [...java.matchAll(/case "(\w+)" ->/g)].map(m => m[1]).sort();
+  assert.deepEqual(named, ANSWERED.filter(name => name !== 'theme').sort(), 'the host answers a call by name; the theme is its own line');
+});
+
 test('the adapter has a function for every call of the port', () => {
   const { port } = createEclipsePort(fakeBridge());
   for (const name of Object.keys(PORT_CALLS)) {

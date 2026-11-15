@@ -183,14 +183,11 @@ public class ReportingScreenTest {
         boolean was = pile().path("silenced").asBoolean();
         try {
             script(browser, "document.querySelector('input[type=checkbox]').click(); return 1");
-            Await.found("the engine to hold the switch", () -> {
-                try {
-                    return pile().path("silenced").asBoolean() != was ? Optional.of(true) : Optional.empty();
-                } catch (Exception unreadable) {
-                    return Optional.empty();
-                }
-            });
-            Await.found("the screen to show it", () -> "true".equals(script(browser, "return String(document.querySelector('input[type=checkbox]').checked)")) != was ? Optional.of(true) : Optional.empty());
+            // one read of the engine after a wait, not a poll of it: each read is a row in the recording, and the recording grows slower to read
+            Thread.sleep(3000);
+            assertEquals(!was, pile().path("silenced").asBoolean(), "the engine holds the switch the page was asked to set");
+            // the screen shows it once the host's fresh reading is back; waiting on the page asks nothing of the engine
+            Await.found("the screen to show the switch", () -> String.valueOf(!was).equals(script(browser, "return String(document.querySelector('input[type=checkbox]').checked)")) ? Optional.of(true) : Optional.empty());
         } finally {
             EngineCalls.call("field", "{\"action\":\"silence\",\"silenced\":" + was + "}");
         }

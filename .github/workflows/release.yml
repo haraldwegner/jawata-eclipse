@@ -96,6 +96,25 @@ jobs:
       - name: Build the chat page
         run: scripts/build-chat-page.sh
 
+      # jawata's screens: the same repository at the commit screens.ref names, which may differ from chat.ref until the two are one.
+      - name: Read screens.ref
+        id: screens
+        run: echo "ref=$(tr -d '[:space:]' < screens.ref)" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the chat at screens.ref
+        uses: actions/checkout@v5
+        with:
+          repository: haraldwegner/jawata-chat
+          ref: ${{ steps.screens.outputs.ref }}
+          path: jawata-chat-screens
+
+      - name: Build and check the screens page
+        env:
+          JAWATA_CHAT_SCREENS: ${{ github.workspace }}/jawata-chat-screens
+        run: |
+          scripts/build-screens-page.sh
+          scripts/test-build-screens-page.sh
+
       # The tests are part of the build: a red test stops the release before anything is attached.
       - name: Build and test (xvfb-run -a mvn -B verify)
         run: xvfb-run -a mvn -B verify

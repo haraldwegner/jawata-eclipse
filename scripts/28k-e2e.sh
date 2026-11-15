@@ -259,6 +259,8 @@ bash "$here/scripts/fetch-engine.sh" > "$work/fetch-engine.out" 2>&1 || { fail "
 bash "$here/scripts/build-chat-page.sh" > "$work/build-chat-page.out" 2>&1 || { fail "build-chat-page.sh: $(tail -1 "$work/build-chat-page.out")"; }
 # jawata's screens, the same way: built from the jawata-chat commit screens.ref names.
 bash "$here/scripts/build-screens-page.sh" > "$work/build-screens-page.out" 2>&1 || { fail "build-screens-page.sh: $(tail -1 "$work/build-screens-page.out")"; }
+# and its node checks: the adapter against the port, and the shipped page free of the studio, Tauri and VS Code
+bash "$here/scripts/test-build-screens-page.sh" > "$work/test-build-screens-page.out" 2>&1 && ok "the screens page: adapter and shipped-page checks pass" || { fail "test-build-screens-page.sh: $(tail -2 "$work/test-build-screens-page.out" | tr '\n' ' ')"; }
 . "$here/scripts/lib-bundles.sh"
 # The released dist's files by symbolic name: the same bundle must be the same bytes, not merely some released file.
 declare -A released
