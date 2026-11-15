@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { ANSWERED, NOT_YET, createEclipsePort } from './host-adapter.js';
 
-const { PORT_CALLS } = await import(pathToFileURL(process.env.JAWATA_SCREENS_DIST).href);
+const { HOST_VARIABLES, PORT_CALLS } = await import(pathToFileURL(process.env.JAWATA_SCREENS_DIST).href);
 
 // the adapter sets the theme on the page's root element
 const root = { dataset: {}, style: { props: {}, setProperty(name, value) { this.props[name] = value; } } };
@@ -100,4 +100,11 @@ test('a store action crosses as its verb and arguments, which the Java host chec
   receive({ kind: 'answer', ticket: bridge.sent[1].ticket, ok: true, value: null });
   assert.deepEqual(await wipe, { cancelled: true });
   assert.equal(await save, null, 'a cancelled dialog is null, as the port says');
+});
+
+test('a full theme sets exactly the style names the screens declare a host sets, and no other', () => {
+  root.style.props = {};
+  const { receive } = createEclipsePort(fakeBridge());
+  receive({ kind: 'theme', theme: 'dark', background: '#111111', foreground: '#eeeeee', accent: '#3366cc', font: 'x', fontSize: '9pt' });
+  assert.deepEqual(Object.keys(root.style.props).sort(), [...HOST_VARIABLES].sort());
 });

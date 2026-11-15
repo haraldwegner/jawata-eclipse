@@ -10,7 +10,7 @@
 
 /** The calls of the port this host answers today. A call in neither list is a mistake the node test names. */
 export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'experienceVerb', 'openDialog', 'saveDialog', 'seatsView', 'seatChange',
-  'workflowView', 'brainsStatus', 'brainProbe', 'theme'];
+  'workflowView', 'brainsStatus', 'brainProbe', 'conversationBrains', 'conversationModels', 'theme'];
 
 /** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
 export const NOT_YET = ['updateSettings', 'resolutionStatus', 'version'];
@@ -56,6 +56,9 @@ export function createEclipsePort(bridge) {
     workflowView: () => ask('workflowView', {}),
     brainsStatus: (ids) => ask('brainsStatus', { ids }),
     brainProbe: (brain, model) => ask('brainProbe', { brain, model }),
+    // the brains the chat runs on, and the models one brain's own session offers: asked only when the person opens the choice
+    conversationBrains: () => ask('conversationBrains', {}),
+    conversationModels: (brain) => ask('conversationModels', { brain }),
     openDialog: (options) => ask('openDialog', { options }),
     saveDialog: (options) => ask('saveDialog', { options }),
     theme() {

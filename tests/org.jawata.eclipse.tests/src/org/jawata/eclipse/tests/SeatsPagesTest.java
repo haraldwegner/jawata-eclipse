@@ -213,6 +213,46 @@ public class SeatsPagesTest {
         assertEquals("codex", brain, "the engine gives the seat the brain the page applied");
     }
 
+    /**
+     * Stage 25m (28h D56 (f)): main's Brain list offers the models its brain's own session offers, read by the engine from that brain's adapter
+     * when the person opens the list and not before. The adapter is the engine's stand-in ACP agent, so no paid program starts.
+     */
+    @Test
+    public void aConversationBrainsModelsAreTheOnesItsOwnSessionOffersAskedWhenTheListOpens() throws Exception {
+        java.nio.file.Path agentDir = java.nio.file.Files.createTempDirectory("jawata-seats-models-");
+        try {
+            try (java.io.InputStream in = SeatsPagesTest.class.getResourceAsStream("/test-resources/acp/FakeAcpAgent.java.txt")) {
+                assertTrue(in != null, "the stand-in agent is in the engine's contracts jar");
+                java.nio.file.Files.write(agentDir.resolve("FakeAcpAgent.java"), in.readAllBytes());
+            }
+            com.fasterxml.jackson.databind.node.ObjectNode registry = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode();
+            com.fasterxml.jackson.databind.node.ObjectNode claude = registry.putObject("claude-code");
+            claude.putArray("command").add(java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java").toString())
+                .add(agentDir.resolve("FakeAcpAgent.java").toString());
+            claude.putObject("env").put("FAKE_ACP_STATE", agentDir.toString()).put("FAKE_ACP_MODELS", "default=Default,opus=Opus Stand-in,sonnet=Sonnet Stand-in");
+            preferences.put("jawata.agent.hireBrains", registry.toString());
+            preferences.flush();
+
+            Browser page = open(SEATS, "seats", "architect (/refactor)");
+            String options = "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('main'));"
+                + " const list = row && row.querySelector('select'); return list ? [...list.options].map(o => o.textContent).join('|') : 'none'";
+            String before = Await.found("main's brain list", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> !text.equals("none")));
+            assertTrue(!before.contains("Stand-in"), "no model is listed before the list is opened: " + before);
+
+            ScreenPageProbe.script(page, "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('main'));"
+                + " row.querySelector('select').dispatchEvent(new MouseEvent('mousedown', {bubbles: true})); return 1");
+            String after = Await.found("the models of main's brain", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> text.contains("Sonnet Stand-in")));
+            assertTrue(after.contains("— its default model|") && after.contains("— Opus Stand-in|") && !after.contains("— Default"),
+                "the brain's own default first, then each model its session offers, less the default's own entry: " + after);
+        } finally {
+            preferences.remove("jawata.agent.hireBrains");
+            preferences.flush();
+            try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(agentDir)) {
+                walk.sorted(java.util.Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+            }
+        }
+    }
+
     @Test
     public void theDoorAnswersWhatThePagesNeedFromTheEngineItself() throws Exception {
         com.fasterxml.jackson.databind.JsonNode seats = new com.fasterxml.jackson.databind.ObjectMapper().readTree(

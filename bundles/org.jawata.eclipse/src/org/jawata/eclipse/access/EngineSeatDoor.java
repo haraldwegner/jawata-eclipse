@@ -129,4 +129,20 @@ final class EngineSeatDoor implements SeatDoor {
         probe.modelsUsed().forEach(answer.putArray("modelsUsed")::add);
         return answer.toString();
     }
+
+    @Override
+    public String conversationBrains() {
+        ArrayNode brains = JSON.createArrayNode();
+        for (SeatSettings.ConversationBrain brain : engine().conversationBrains()) {
+            brains.addObject().put("id", brain.id()).put("label", brain.label()).put("ready", brain.ready()).put("install", brain.install().orElse(null));
+        }
+        return brains.toString();
+    }
+
+    @Override
+    public String conversationModels(String brain) {
+        ArrayNode models = JSON.createArrayNode();
+        engine().conversationModels(brain).forEach(models::add);
+        return models.toString();
+    }
 }

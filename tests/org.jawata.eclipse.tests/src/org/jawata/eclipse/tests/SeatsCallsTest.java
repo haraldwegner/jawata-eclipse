@@ -73,7 +73,21 @@ public class SeatsCallsTest {
         public String probe(String brain, String model) {
             return "{\"brain\":\"" + brain + "\",\"ok\":true}";
         }
+
+        @Override
+        public String conversationBrains() {
+            return "[{\"id\":\"codex\",\"label\":\"Codex\",\"ready\":false,\"install\":\"npm install -g @zed-industries/codex-acp\"}]";
+        }
+
+        @Override
+        public String conversationModels(String brain) {
+            asked.add(brain);
+            return "[\"opus\",\"sonnet\"]";
+        }
     };
+
+    /** The brains whose models were asked of the door. */
+    private final List<String> asked = new CopyOnWriteArrayList<>();
 
     private ScreenCalls calls;
 
@@ -115,6 +129,20 @@ public class SeatsCallsTest {
         ask(workflow, "seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"workflow\",\"parent\":\"pm\",\"role\":\"reviewer\"}}");
 
         assertEquals(Map.of(SeatDoor.WORKFLOW, "architect=pm,reviewer"), workflow.held());
+    }
+
+    /** Stage 25m: the conversation brains and a brain's models reach the page as the door answered them; the models only when asked, for that brain. */
+    @Test
+    public void theConversationBrainsAndABrainsModelsComeFromTheDoorWhenAsked() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+
+        JsonNode brains = ask(seats, "conversationBrains", "{}");
+        assertEquals("npm install -g @zed-industries/codex-acp", brains.path("value").path(0).path("install").asText(), brains.toString());
+        assertEquals(List.of(), asked, "reading the brains asked no brain for its models");
+
+        JsonNode models = ask(seats, "conversationModels", "{\"brain\":\"claude-code\"}");
+        assertEquals("[\"opus\",\"sonnet\"]", models.path("value").toString(), models.toString());
+        assertEquals(List.of("claude-code"), asked, "the models were asked of the brain the page named");
     }
 
     @Test

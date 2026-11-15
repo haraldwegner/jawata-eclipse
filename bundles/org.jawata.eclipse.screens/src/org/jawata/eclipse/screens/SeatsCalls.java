@@ -25,6 +25,8 @@ public final class SeatsCalls implements Screen {
     private static final Duration BRAINS_CHECK = Duration.ofSeconds(90);
     /** A test run may take two minutes. */
     private static final Duration PROBE = Duration.ofSeconds(150);
+    /** The first ask for a brain's models opens one session of its adapter, which the engine allows a minute. */
+    private static final Duration MODELS = Duration.ofSeconds(90);
 
     private final SeatDoor door;
     private final boolean workflowPage;
@@ -51,7 +53,9 @@ public final class SeatsCalls implements Screen {
             "seatChange", new ScreenCall(READING, args -> change(args.path("seat").asText(), args.path("change"))),
             "brainsStatus", new ScreenCall(BRAINS_CHECK, args -> tree(door.brains())),
             "brainProbe", new ScreenCall(PROBE, args -> tree(door.probe(args.path("brain").asText(),
-                args.path("model").isTextual() && !args.path("model").asText().isBlank() ? args.path("model").asText() : null))));
+                args.path("model").isTextual() && !args.path("model").asText().isBlank() ? args.path("model").asText() : null))),
+            "conversationBrains", new ScreenCall(READING, args -> tree(door.conversationBrains())),
+            "conversationModels", new ScreenCall(MODELS, args -> tree(door.conversationModels(args.path("brain").asText()))));
     }
 
     /** What Apply writes: this page's own settings as the person left them. */

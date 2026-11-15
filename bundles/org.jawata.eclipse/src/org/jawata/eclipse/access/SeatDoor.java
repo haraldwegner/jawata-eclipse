@@ -107,4 +107,21 @@ public interface SeatDoor {
      * @return what the run showed, as JSON text
      */
     String probe(String brain, String model);
+
+    /**
+     * The brains the chat could run on (Stage 25m): those the brain registry names, ready, then those whose adapter is not on this machine,
+     * each with the command that installs it. Starts no program.
+     *
+     * @return {@code [{id, label, ready, install}]} as JSON text; {@code install} is null for a ready brain
+     */
+    String conversationBrains();
+
+    /**
+     * The models a conversation brain's own session offers. The first ask opens a session of its adapter, which can take a minute; the
+     * engine keeps the answer, so later asks start nothing.
+     *
+     * @param brain the brain's name, one the registry names
+     * @return the models' names as a JSON array, empty when the brain offers no choice
+     */
+    String conversationModels(String brain);
 }
