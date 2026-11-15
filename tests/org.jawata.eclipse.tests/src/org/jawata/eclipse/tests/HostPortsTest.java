@@ -139,13 +139,36 @@ public class HostPortsTest {
         }
     }
 
+    /** Plan Stage 25b (D15): an agent brain nobody set is what this machine supplies, asked last and at each read. */
+    @Test
+    public void anAgentBrainNobodySetIsWhatTheMachineSupplies() throws Exception {
+        String node = "org.jawata.eclipse.tests.agents." + UUID.randomUUID();
+        IEclipsePreferences preferences = InstanceScope.INSTANCE.getNode(node);
+        java.util.concurrent.atomic.AtomicReference<String> onThePath = new java.util.concurrent.atomic.AtomicReference<>("{\"command\":[\"agent\"]}");
+        try {
+            EclipseSettings settings = new EclipseSettings(preferences, preferences, Map.of(SettingKeys.RUNTIME_DIR.name(), "/state/runtime"),
+                key -> null, key -> "jawata.agent.brain".equals(key) || SettingKeys.RUNTIME_DIR.name().equals(key) ? onThePath.get() : null);
+
+            assertEquals(Optional.of("{\"command\":[\"agent\"]}"), settings.get("jawata.agent.brain"), "nothing set: what the machine supplies");
+            onThePath.set("{\"command\":[\"installed-later\"]}");
+            assertEquals(Optional.of("{\"command\":[\"installed-later\"]}"), settings.get("jawata.agent.brain"),
+                "a program installed after Eclipse started is found at the next read");
+            assertEquals(Optional.of("/state/runtime"), settings.get(SettingKeys.RUNTIME_DIR.name()), "the host default comes before the machine");
+            preferences.put("jawata.agent.brain", "{\"command\":[\"chosen\"]}");
+            assertEquals(Optional.of("{\"command\":[\"chosen\"]}"), settings.get("jawata.agent.brain"), "the person's choice wins over the machine");
+            assertEquals(Optional.empty(), settings.get("jawata.unknown"), "a key the machine does not supply stays absent");
+        } finally {
+            preferences.removeNode();
+        }
+    }
+
     @Test
     public void aMachineWideSettingIsReadFromTheInstallationBeforeTheWorkspaceAndNoOtherIs() throws Exception {
         String suffix = UUID.randomUUID().toString();
         IEclipsePreferences workspace = InstanceScope.INSTANCE.getNode("org.jawata.eclipse.tests.machine.workspace." + suffix);
         IEclipsePreferences installation = InstanceScope.INSTANCE.getNode("org.jawata.eclipse.tests.machine.installation." + suffix);
         try {
-            EclipseSettings settings = new EclipseSettings(workspace, installation, Map.of(SettingKeys.DATA_HOME.name(), "/state/data"), key -> null);
+            EclipseSettings settings = new EclipseSettings(workspace, installation, Map.of(SettingKeys.DATA_HOME.name(), "/state/data"), key -> null, key -> null);
             String machine = SettingKeys.DATA_HOME.name();
             String perWorkspace = SettingKeys.TIMEOUT_SECONDS.name();
 

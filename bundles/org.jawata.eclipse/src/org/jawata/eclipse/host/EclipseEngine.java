@@ -93,7 +93,7 @@ public final class EclipseEngine implements AutoCloseable {
             defaults.put(key, defaultNode.get(key, null));
         }
         EclipseSettings settings = new EclipseSettings(InstanceScope.INSTANCE.getNode(PLUGIN_ID), ConfigurationScope.INSTANCE.getNode(PLUGIN_ID),
-            defaults, System::getProperty);
+            defaults, System::getProperty, key -> org.jawata.mcp.engine.MachineAgents.setting(key).orElse(null));
         storeAtStart = settings.get(org.jawata.mcp.engine.SettingKeys.EXPERIENCE_STORE.name()).orElse(null);
         EclipseDirectories directories = new EclipseDirectories(settings,
             () -> folders.folders().stream().filter(ProjectFolder::open).map(ProjectFolder::path).toList());

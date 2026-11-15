@@ -53,22 +53,24 @@ public class JawataPreferencePageTest {
     }
 
     @Test
-    public void everySettingAPersonCanChangeIsOnThePageAndTheThreeLauncherOnesAreNot() {
+    public void everySettingAPersonCanChangeIsOnThePageAndNoOtherIs() {
         Opened opened = open();
         try {
-            // the three the launcher sets or that are experiments (his ruling of 2026-10-28), written here on their own, apart from the page
-            List<String> launcherOnes = List.of("jawata.dist.root", "jawata.workspace.root", "jawata.embed.symptoms");
+            // the ones the launcher sets or that are experiments (his ruling of 2026-10-28), the three seat settings that have screens of their
+            // own (28h S18a, 28k Stage 25j) and the switch that seals the seats in the engine (28k Stage 25b), written here on their own
+            List<String> launcherOnes = List.of("jawata.dist.root", "jawata.workspace.root", "jawata.embed.symptoms", "jawata.seats.off",
+                "jawata.seats.brains", "jawata.seats.workflow", "jawata.seats.sealed");
             List<String> registry = SettingKeys.all().stream().map(SettingKey::name).toList();
-            assertTrue(registry.containsAll(launcherOnes), "the engine still has the three, so their names here are right: " + registry);
-            // the engine now says who each setting is for; the three are exactly the ones it does not mark for the person
+            assertTrue(registry.containsAll(launcherOnes), "the engine still has them, so their names here are right: " + registry);
+            // the engine says who each setting is for; these are exactly the ones it does not mark for the person
             assertEquals(launcherOnes, SettingKeys.all().stream().filter(k -> k.audience() != SettingKey.Audience.PERSON).map(SettingKey::name).toList(),
-                "the engine marks the launcher's two and the experiment as not for the person, and no other");
+                "the engine marks these as not for the person, and no other");
             List<String> offered = SettingKeys.all().stream().filter(k -> k.audience() == SettingKey.Audience.PERSON).map(SettingKey::name).toList();
-            assertEquals(registry.stream().filter(k -> !launcherOnes.contains(k)).toList(), offered, "so the settings meant for the person are all but those three");
+            assertEquals(registry.stream().filter(k -> !launcherOnes.contains(k)).toList(), offered, "so the settings meant for the person are all but those");
             assertEquals(offered, opened.page().shownKeys(), "and the page shows exactly the settings meant for the person, in the engine's order");
             assertTrue(offered.stream().allMatch(k -> opened.page().fieldFor(k) != null && !opened.page().fieldFor(k).isDisposed()),
                 "and each of them has a live field to type into, not only a name in a list");
-            assertTrue(launcherOnes.stream().allMatch(k -> opened.page().fieldFor(k) == null), "and the three have no field");
+            assertTrue(launcherOnes.stream().allMatch(k -> opened.page().fieldFor(k) == null), "and those have no field on this page");
         } finally {
             onUserInterface(opened.shell()::dispose);
         }

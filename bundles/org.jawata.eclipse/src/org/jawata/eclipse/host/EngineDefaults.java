@@ -24,6 +24,8 @@ final class EngineDefaults {
         return Map.of(
             SettingKeys.WORKSPACE_ROOT.name(), stateArea.toString(),
             SettingKeys.RUNTIME_DIR.name(), stateArea.resolve("runtime").toString(),
-            SettingKeys.COVERAGE_DIR.name(), stateArea.resolve("coverage").toString());
+            SettingKeys.COVERAGE_DIR.name(), stateArea.resolve("coverage").toString(),
+            // a plug-in with no studio beside it has no seat files on disk, so it hires only the seats sealed in the engine (28k D15)
+            SettingKeys.SEATS_SEALED.name(), "true");
     }
 }
