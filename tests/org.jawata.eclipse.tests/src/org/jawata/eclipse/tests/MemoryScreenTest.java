@@ -208,16 +208,19 @@ public class MemoryScreenTest {
         // the chat's agent reaches the engine over its MCP endpoint, and what it asks most is a recall of the store the Load is writing
         var at = Await.found("the listener came up", () -> EngineStartup.running().flatMap(engine -> engine.endpoint().reached()));
         McpClient agent = McpClient.connect(at.url());
+        // each probe has a time limit: a Load run inside the page's call holds the interface thread, and a probe without one would
+        // wait with it instead of failing (the planted break of C25h hung for 43 minutes)
         long pressed = System.nanoTime();
-        press(browser, "Load");
+        java.util.concurrent.CompletableFuture.runAsync(() -> press(browser, "Load")).get(1, java.util.concurrent.TimeUnit.SECONDS);
         long pressMillis = (System.nanoTime() - pressed) / 1_000_000;
 
         int answeredWhileRunning = 0;
         long slowest = 0;
         long giveUp = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
-        while (text(browser).contains("running “load”…") && System.nanoTime() < giveUp) {
+        while (java.util.concurrent.CompletableFuture.supplyAsync(() -> text(browser)).get(2, java.util.concurrent.TimeUnit.SECONDS).contains("running “load”…")
+            && System.nanoTime() < giveUp) {
             long started = System.nanoTime();
-            UiThread.call(() -> null);
+            java.util.concurrent.CompletableFuture.runAsync(() -> UiThread.call(() -> null)).get(2, java.util.concurrent.TimeUnit.SECONDS);
             com.fasterxml.jackson.databind.JsonNode recalled = agent.call("experience",
                 "{\"kind\":\"recall\",\"lane\":\"experience\",\"symptom\":\"the memory view load test\",\"budget_ms\":10000}");
             slowest = Math.max(slowest, (System.nanoTime() - started) / 1_000_000);
