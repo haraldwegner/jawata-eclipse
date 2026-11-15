@@ -84,5 +84,7 @@ public class EngineRunsInEclipseTest {
         }
         assertEquals(java.util.Optional.of("true"), settings.get(org.jawata.mcp.engine.SettingKeys.SEATS_SEALED.name()),
             "the plug-in hires only the seats sealed in its engine");
+        assertEquals(java.util.Optional.empty(), settings.get("jawata.agent.seatsDir").filter(folder -> !folder.isBlank()),
+            "no folder of seat files is named: the seats are read from inside the engine");
     }
 }
