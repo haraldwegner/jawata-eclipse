@@ -239,11 +239,17 @@ public class SeatsPagesTest {
             String before = Await.found("main's brain list", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> !text.equals("none")));
             assertTrue(!before.contains("Stand-in"), "no model is listed before the list is opened: " + before);
 
+            // the person opens main's row, as they would to look at its brain: the models are asked then, before the list is clicked
             ScreenPageProbe.script(page, "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('main'));"
-                + " row.querySelector('select').dispatchEvent(new MouseEvent('mousedown', {bubbles: true})); return 1");
+                + " row.querySelector('details').open = true; row.closest('section').scrollIntoView(); return 1");
             String after = Await.found("the models of main's brain", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> text.contains("Sonnet Stand-in")));
             assertTrue(after.contains("— its default model|") && after.contains("— Opus Stand-in|") && !after.contains("— Default"),
                 "the brain's own default first, then each model its session offers, less the default's own entry: " + after);
+
+            // and a picture of main's row opened, as the page shows it, for the ux look; the dialog's width is what the page made it
+            System.out.println("SEATS-DIALOG-WIDTH " + UiThread.call(() -> dialog.getShell().getSize().x));
+            Thread.sleep(500);
+            UxPicture.picture("seats-conversation-brains.png");
         } finally {
             preferences.remove("jawata.agent.hireBrains");
             preferences.flush();
