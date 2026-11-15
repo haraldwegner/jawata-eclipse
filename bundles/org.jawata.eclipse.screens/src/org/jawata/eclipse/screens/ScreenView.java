@@ -37,8 +37,7 @@ public final class ScreenView extends ViewPart {
     private static Screen screenOf(String name, ScreenDialogs dialogs) {
         return switch (name) {
             case "reporting" -> new ReportingCalls(EngineCalls::call);
-            // the engine's own setting name (SettingKeys.EXPERIENCE_STORE), resolved as the engine resolves it in Eclipse
-            case "memory" -> new MemoryCalls(EngineCalls::call, () -> EngineCalls.setting("jawata.experience.store").orElse("shared"), dialogs);
+            case "memory" -> new MemoryCalls(EngineCalls::call, () -> EngineCalls.storeSetting().orElse("shared"), dialogs);
             default -> java.util.Map::of;
         };
     }

@@ -152,14 +152,38 @@ public class MemoryScreenTest {
     }
 
     @Test
-    public void aStoreActionGoesToTheEngineAndItsAnswerComesBack() throws Exception {
+    public void aCandidatePromotedOnThePageIsAcceptedInTheEngine() throws Exception {
+        // no quote mark in it: the summary is put into a script the page runs
+        String summary = "The round trip test of the Memory view promotes this entry, written " + System.nanoTime() + ", from the page.";
+        String written = EngineCalls.call("experience", "{\"kind\":\"record\",\"type\":\"domain_fact\",\"summary\":\"" + summary + "\"}");
+        assertTrue(JSON.readTree(written).path("success").asBoolean(), written);
+        assertEquals("candidate", statusOf(summary), "the entry starts unvouched");
         Browser browser = shown();
         press(browser, "Curation…");
+        // the entry the engine holds is listed by the page, which a host that answered nothing could not do
+        Await.found("the page to list the entry", () -> text(browser).contains(summary) ? Optional.of(true) : Optional.empty());
 
-        Await.found("the curation lists", () -> text(browser).contains("awaiting review") ? Optional.of(true) : Optional.empty());
-        String shown = text(browser);
-        assertTrue(shown.contains("Rules — "), shown);
-        assertTrue(shown.contains("Status of “list”"), shown);
+        script(browser, "const row = [...document.querySelectorAll('li')].find(li => li.textContent.includes('" + summary + "'));"
+            + " [...row.querySelectorAll('button')].find(b => b.textContent === 'Promote').click(); return 1");
+
+        Await.found("the engine to hold the entry as accepted", () -> {
+            try {
+                return "accepted".equals(statusOf(summary)) ? Optional.of(true) : Optional.empty();
+            } catch (Exception unreadable) {
+                return Optional.empty();
+            }
+        });
+        Await.found("the page to say what it did", () -> text(browser).contains("Promoted to accepted.") ? Optional.of(true) : Optional.empty());
+    }
+
+    /** The status the engine's own list gives the entry with this summary, or empty text when it lists none. */
+    private static String statusOf(String summary) throws Exception {
+        for (com.fasterxml.jackson.databind.JsonNode entry : JSON.readTree(EngineCalls.call("experience", "{\"kind\":\"list\",\"limit\":200}")).path("data").path("entries")) {
+            if (summary.equals(entry.path("summary").asText())) {
+                return entry.path("status").asText();
+            }
+        }
+        return "";
     }
 
     @Test
@@ -168,7 +192,7 @@ public class MemoryScreenTest {
         long before = entries();
         press(browser, "Wipe…");
 
-        Shell asked = Await.found("Eclipse to ask before the wipe", () -> question("Wipe removes EVERY entry from this store."));
+        Shell asked = Await.found("Eclipse to ask before the wipe", () -> question("wipe removes EVERY entry from this store."));
         UiThread.call(() -> {
             asked.close();
             return null;
@@ -179,9 +203,14 @@ public class MemoryScreenTest {
     }
 
     @Test
-    public void theWorkbenchAndTheEngineAnswerWhileALoadRuns() throws Exception {
+    public void theAgentsRouteAndTheWorkbenchAnswerWhileALoadRuns() throws Exception {
         Browser browser = shown();
+        // the chat's agent reaches the engine over its MCP endpoint, and what it asks most is a recall of the store the Load is writing
+        var at = Await.found("the listener came up", () -> EngineStartup.running().flatMap(engine -> engine.endpoint().reached()));
+        McpClient agent = McpClient.connect(at.url());
+        long pressed = System.nanoTime();
         press(browser, "Load");
+        long pressMillis = (System.nanoTime() - pressed) / 1_000_000;
 
         int answeredWhileRunning = 0;
         long slowest = 0;
@@ -189,13 +218,15 @@ public class MemoryScreenTest {
         while (text(browser).contains("running “load”…") && System.nanoTime() < giveUp) {
             long started = System.nanoTime();
             UiThread.call(() -> null);
-            String pile = EngineCalls.call("field", "{\"action\":\"pile\",\"limit\":1}");
+            com.fasterxml.jackson.databind.JsonNode recalled = agent.call("experience",
+                "{\"kind\":\"recall\",\"lane\":\"experience\",\"symptom\":\"the memory view load test\",\"budget_ms\":10000}");
             slowest = Math.max(slowest, (System.nanoTime() - started) / 1_000_000);
-            assertTrue(JSON.readTree(pile).path("success").asBoolean(), "the engine answered another caller: " + pile);
+            assertTrue(!McpClient.failed(recalled), "the agent's recall was answered: " + McpClient.text(recalled));
             answeredWhileRunning++;
         }
 
-        assertTrue(answeredWhileRunning > 0, "the Load was still running when the workbench and the engine were asked");
+        assertTrue(pressMillis < 1000, "pressing Load returned at once, the Load is not run inside the page's call: " + pressMillis + " ms");
+        assertTrue(answeredWhileRunning > 0, "the Load was still running when the agent's route and the workbench were asked");
         assertTrue(slowest < 2000, "neither waited on the Load: the slowest answer took " + slowest + " ms");
         Await.found("the Load to say what it did", () -> text(browser).contains("Status of “load”") && !text(browser).contains("running") ? Optional.of(true) : Optional.empty());
     }

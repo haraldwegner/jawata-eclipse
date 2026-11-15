@@ -2,24 +2,29 @@ package org.jawata.eclipse.screens;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.NullNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.fasterxml.jackson.databind.node.TextNode;
 
 /**
  * What the Memory screen may ask (Sprint 28k, Amendment 3, Stage 25h): the store's figures, the store actions this host allows, and the two
- * file dialogs. The page names an action and its arguments; the host builds the engine's call from the arguments that action takes and no
- * others, so a page cannot pass the engine a confirmation the person never gave. Wipe, Clean up, putting a version back and retiring a rule ask
- * the person first, in Eclipse's own dialog, before their deadline starts.
+ * file dialogs. The page names an action and its arguments; each action builds the engine's call from the arguments it takes and no others,
+ * so a page cannot pass the engine a confirmation the person never gave, and exports and imports only a file the person chose in this host's
+ * dialog. Wipe, Clean up, putting a version back and retiring a rule ask the person first, in Eclipse's own dialog, before their deadline starts.
  */
 public final class MemoryCalls implements Screen {
 
@@ -31,80 +36,64 @@ public final class MemoryCalls implements Screen {
     /** A file dialog waits for the person, who may take their time. */
     static final Duration PERSON = Duration.ofHours(1);
 
-    /** The words of the questions, as the studio asks them, less what is not true inside Eclipse. */
-    static final String CLEAN_UP_QUESTION = "Clean up runs three steps on this store:\n"
+    /** The studio's questions, word for word, except that inside Eclipse there is one store and nothing is selected. */
+    static final String CLEAN_UP_QUESTION = "clean up runs three steps on this store:\n"
         + "• prune — drop rejected/superseded entries older than 30 days\n"
         + "• dedup + merge — duplicate groups merged (best survives, rest superseded)\n"
         + "• compact — reclaim file space\n\nContinue?";
-    static final String WIPE_QUESTION = "Wipe removes EVERY entry from this store. Continue?";
+    static final String WIPE_QUESTION = "wipe removes EVERY entry from this store. Continue?";
 
-    /**
-     * Opens a file dialog for the person.
-     */
-    public interface Files {
-        /**
-         * @param title      the dialog's title
-         * @param extensions the file name extensions offered, without the dot
-         * @return the file the person chose, or empty when they cancelled
-         */
-        Optional<String> open(String title, List<String> extensions);
-
-        /**
-         * @param title      the dialog's title
-         * @param name       the file name the dialog suggests
-         * @param extensions the file name extensions offered, without the dot
-         * @return where the person chose to write, or empty when they cancelled
-         */
-        Optional<String> save(String title, String name, List<String> extensions);
-    }
-
-    /** One store action: how long it may take, what the person is asked first, and the engine's arguments built from the page's. */
-    private record Verb(Duration deadline, Function<JsonNode, Optional<String>> question, Function<JsonNode, ObjectNode> engineArguments) {
-
-        static Verb plain(Duration deadline, Function<JsonNode, ObjectNode> engineArguments) {
-            return new Verb(deadline, args -> Optional.empty(), engineArguments);
-        }
+    /** One store action: how long it may take, what the person is asked first, and what it does, each given the page's arguments. */
+    private record Verb(Function<JsonNode, Duration> deadline, Function<JsonNode, Optional<String>> question, UnaryOperator<JsonNode> run) {
     }
 
     private final BiFunction<String, String, String> engine;
     private final Supplier<String> mode;
-    private final Files files;
-    private final Map<String, Verb> verbs = Map.ofEntries(
-        Map.entry("load", Verb.plain(WHOLE_STORE, args -> kind("load"))),
-        Map.entry("backup", Verb.plain(WHOLE_STORE, args -> kind("backup"))),
-        Map.entry("export", Verb.plain(WHOLE_STORE, args -> kind("export").put("path", text(args, "path")))),
-        Map.entry("import", Verb.plain(WHOLE_STORE, args -> kind("import").put("path", text(args, "path")))),
-        Map.entry("restore", new Verb(WHOLE_STORE, MemoryCalls::restoreQuestion, MemoryCalls::restoreArguments)),
-        Map.entry("list", Verb.plain(READING, MemoryCalls::listArguments)),
-        Map.entry("promote", Verb.plain(READING, args -> kind("promote").put("id", text(args, "id")))),
-        Map.entry("promote_rule", Verb.plain(READING, MemoryCalls::ruleArguments)),
-        Map.entry("retire_rule", new Verb(READING, MemoryCalls::retireQuestion, args -> kind("retire_rule").put("id", text(args, "id")))),
-        Map.entry("wipe", new Verb(WHOLE_STORE, args -> Optional.of(WIPE_QUESTION), args -> kind("wipe"))),
-        Map.entry("cleanUp", new Verb(WHOLE_STORE, args -> Optional.of(CLEAN_UP_QUESTION), args -> kind("cleanUp"))));
+    private final ScreenFiles files;
+    /** The paths the person chose in this host's dialogs: the only ones an export writes to or an import reads. */
+    private final Set<String> chosen = ConcurrentHashMap.newKeySet();
+    private final Map<String, Verb> verbs;
 
     /**
      * @param engine runs one tool, given and answering JSON text
      * @param mode   the store setting as this Eclipse has it: shared, workspace, memory, or the path of a folder
      * @param files  opens the file dialogs
      */
-    public MemoryCalls(BiFunction<String, String, String> engine, Supplier<String> mode, Files files) {
+    public MemoryCalls(BiFunction<String, String, String> engine, Supplier<String> mode, ScreenFiles files) {
         this.engine = engine;
         this.mode = mode;
         this.files = files;
+        this.verbs = Map.ofEntries(
+            Map.entry("load", plain(WHOLE_STORE, args -> experience(kind("load")))),
+            Map.entry("backup", plain(WHOLE_STORE, args -> experience(kind("backup")))),
+            Map.entry("export", plain(WHOLE_STORE, args -> experience(kind("export").put("path", chosenPath(args))))),
+            Map.entry("import", plain(WHOLE_STORE, args -> experience(kind("import").put("path", chosenPath(args))))),
+            Map.entry("restore", new Verb(args -> named(args) ? WHOLE_STORE : READING, MemoryCalls::restoreQuestion, this::restore)),
+            Map.entry("list", plain(READING, args -> experience(listArguments(args)))),
+            Map.entry("promote", plain(READING, args -> experience(kind("promote").put("id", text(args, "id"))))),
+            Map.entry("promote_rule", plain(READING, args -> experience(ruleArguments(args)))),
+            Map.entry("retire_rule", new Verb(args -> READING, MemoryCalls::retireQuestion, args -> experience(kind("retire_rule").put("id", text(args, "id"))))),
+            Map.entry("wipe", new Verb(args -> WHOLE_STORE, args -> Optional.of(WIPE_QUESTION), args -> experience(kind("wipe")))),
+            Map.entry("cleanUp", new Verb(args -> WHOLE_STORE, args -> Optional.of(CLEAN_UP_QUESTION), this::cleanUp)));
     }
 
     @Override
     public Map<String, ScreenCall> calls() {
         return Map.of(
             "knowledgeStatus", new ScreenCall(READING, args -> status()),
-            "experienceVerb", new ScreenCall(args -> verbOf(args).deadline(), args -> verbOf(args).question().apply(args.path("args")), this::run),
-            "openDialog", new ScreenCall(PERSON, args -> chosen(files.open(title(args), extensions(args)))),
-            "saveDialog", new ScreenCall(PERSON, args -> chosen(files.save(title(args), args.path("options").path("name").asText("export.json"), extensions(args)))));
+            "experienceVerb", new ScreenCall(args -> verbOf(args).deadline().apply(args.path("args")),
+                args -> verbOf(args).question().apply(args.path("args")), args -> verbOf(args).run().apply(args.path("args"))),
+            "openDialog", new ScreenCall(PERSON, args -> remembered(files.open(title(args), extensions(args)))),
+            "saveDialog", new ScreenCall(PERSON, args -> remembered(files.save(title(args), args.path("options").path("name").asText("export.json"), extensions(args)))));
+    }
+
+    private static Verb plain(Duration deadline, UnaryOperator<JsonNode> run) {
+        return new Verb(args -> deadline, args -> Optional.empty(), run);
     }
 
     private JsonNode status() {
         ObjectNode status = JSON.createObjectNode().put("mode", mode.get());
-        status.set("stats", data(engine.apply("experience", kind("stats").toString())));
+        status.set("stats", experience(kind("stats")));
         return status;
     }
 
@@ -117,31 +106,30 @@ public final class MemoryCalls implements Screen {
         return verb;
     }
 
-    private JsonNode run(JsonNode args) {
-        String name = args.path("verb").asText();
-        if ("cleanUp".equals(name)) {
-            ObjectNode steps = JSON.createObjectNode();
-            steps.set("prune", data(engine.apply("experience", kind("prune").put("days", 30).toString())));
-            steps.set("dedup", data(engine.apply("experience", kind("dedup").put("confirm", true).toString())));
-            steps.set("compact", data(engine.apply("experience", kind("compact").toString())));
-            return steps;
-        }
-        return data(engine.apply("experience", verbOf(args).engineArguments().apply(args.path("args")).toString()));
-    }
-
-    private static Optional<String> restoreQuestion(JsonNode args) {
-        String name = args.path("name").asText("");
-        if (name.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of("Restore “" + name + "”?\n\nEvery entry in this store is replaced by the ones that version holds — anything written since it "
-            + "was taken is gone from the store.\n\nA copy of the CURRENT state is taken first, so this is itself undoable.");
+    /** The host's one-question hygiene pass: the three steps the studio runs, each answer kept under its name. */
+    private JsonNode cleanUp(JsonNode args) {
+        ObjectNode steps = JSON.createObjectNode();
+        steps.set("prune", experience(kind("prune").put("days", 30)));
+        steps.set("dedup", experience(kind("dedup").put("confirm", true)));
+        steps.set("compact", experience(kind("compact")));
+        return steps;
     }
 
     /** Asked with no name the engine lists the versions; with one it puts that one back, and only this host says the person confirmed. */
-    private static ObjectNode restoreArguments(JsonNode args) {
-        String name = args.path("name").asText("");
-        return name.isEmpty() ? kind("restore") : kind("restore").put("name", name).put("confirm", true);
+    private JsonNode restore(JsonNode args) {
+        return experience(named(args) ? kind("restore").put("name", args.path("name").asText()).put("confirm", true) : kind("restore"));
+    }
+
+    private static boolean named(JsonNode args) {
+        return !args.path("name").asText("").isEmpty();
+    }
+
+    private static Optional<String> restoreQuestion(JsonNode args) {
+        if (!named(args)) {
+            return Optional.empty();
+        }
+        return Optional.of("Restore “" + args.path("name").asText() + "”?\n\nEvery entry in this store is replaced by the ones that version holds — "
+            + "anything written since it was taken is gone from the store.\n\nA copy of the CURRENT state is taken first, so this is itself undoable.");
     }
 
     private static Optional<String> retireQuestion(JsonNode args) {
@@ -159,8 +147,23 @@ public final class MemoryCalls implements Screen {
 
     private static ObjectNode ruleArguments(JsonNode args) {
         ObjectNode rule = kind("promote_rule").put("summary", text(args, "summary"));
-        rule.putArray("ids").addAll(args.path("ids").isArray() ? (com.fasterxml.jackson.databind.node.ArrayNode) args.path("ids") : JSON.createArrayNode());
+        ArrayNode ids = rule.putArray("ids");
+        args.path("ids").forEach(id -> ids.add(id.asText()));
         return rule;
+    }
+
+    /** A path for an export or an import, which must be one the person chose in this host's dialog. */
+    private String chosenPath(JsonNode args) {
+        String path = text(args, "path");
+        if (!chosen.contains(path)) {
+            throw new IllegalArgumentException("Only a file chosen in this Eclipse's file dialog can be exported to or imported.");
+        }
+        return path;
+    }
+
+    private JsonNode remembered(Optional<String> file) {
+        file.ifPresent(chosen::add);
+        return file.<JsonNode>map(TextNode::new).orElse(NullNode.getInstance());
     }
 
     private static ObjectNode kind(String kind) {
@@ -180,20 +183,16 @@ public final class MemoryCalls implements Screen {
     }
 
     private static List<String> extensions(JsonNode args) {
-        List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         args.path("options").path("extensions").forEach(name -> names.add(name.asText()));
         return List.copyOf(names);
     }
 
-    private static JsonNode chosen(Optional<String> file) {
-        return file.<JsonNode>map(TextNode::new).orElse(NullNode.getInstance());
-    }
-
-    /** The data of an engine answer, or the engine's own words as the failure the page shows. */
-    private static JsonNode data(String answer) {
+    /** The data of the engine's experience tool's answer, or the engine's own words as the failure the page shows. */
+    private JsonNode experience(ObjectNode arguments) {
         JsonNode response;
         try {
-            response = JSON.readTree(answer);
+            response = JSON.readTree(engine.apply("experience", arguments.toString()));
         } catch (IOException unreadable) {
             throw new IllegalStateException("The engine's answer could not be read.", unreadable);
         }

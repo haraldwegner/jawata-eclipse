@@ -30,7 +30,7 @@ public class MemoryCallsTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String OK = "{\"success\":true,\"data\":{\"total\":3,\"store\":{\"file\":\"/x/store.mv.db\",\"bytes\":10}}}";
-    private static final String WIPE_QUESTION = "Wipe removes EVERY entry from this store. Continue?";
+    private static final String WIPE_QUESTION = "wipe removes EVERY entry from this store. Continue?";
 
     private final List<String> engineCalls = new CopyOnWriteArrayList<>();
     private final List<String> questions = new CopyOnWriteArrayList<>();
@@ -42,7 +42,7 @@ public class MemoryCallsTest {
         MemoryCalls memory = new MemoryCalls((tool, arguments) -> {
             engineCalls.add(tool + " " + arguments);
             return OK;
-        }, () -> "shared", new MemoryCalls.Files() {
+        }, () -> "shared", new org.jawata.eclipse.screens.ScreenFiles() {
             @Override
             public Optional<String> open(String title, List<String> extensions) {
                 return Optional.of("/chosen/" + title + "." + String.join(",", extensions));
@@ -160,14 +160,13 @@ public class MemoryCallsTest {
 
     @Test
     public void thePersonsTimeOnAQuestionIsNotTheEnginesDeadline() throws Exception {
-        org.jawata.eclipse.screens.Screen screen = () -> Map.of("x", new ScreenCall(args -> Duration.ofMillis(300), args -> Optional.of("Sure?"),
-            args -> new TextNode("done")));
+        // the work takes a moment, as the engine's does: a deadline shortened by the person's time would not leave it one
+        org.jawata.eclipse.screens.Screen screen = () -> Map.of("x", new ScreenCall(args -> Duration.ofMillis(300), args -> Optional.of("Sure?"), args -> {
+            pause(100);
+            return new TextNode("done");
+        }));
         try (ScreenCalls slow = new ScreenCalls(screen, delivered::add, () -> "{}", question -> {
-            try {
-                Thread.sleep(1500);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-            }
+            pause(1500);
             return true;
         })) {
             slow.apply("{\"call\":\"x\",\"ticket\":\"t\",\"args\":{}}");
@@ -175,6 +174,39 @@ public class MemoryCallsTest {
 
             assertTrue(answer.path("ok").asBoolean(), "answered although the person took five deadlines to say yes: " + answer);
             assertEquals("done", answer.path("value").asText());
+        }
+    }
+
+    @Test
+    public void anExportGoesOnlyToAFileThePersonChoseInTheDialog() throws Exception {
+        JsonNode refused = ask("experienceVerb", "{\"verb\":\"export\",\"args\":{\"path\":\"/etc/passwd\"}}");
+        assertFalse(refused.path("ok").asBoolean(), refused.toString());
+        assertEquals(List.of(), engineCalls, "a path the page names on its own reaches nothing");
+
+        calls.apply("{\"call\":\"openDialog\",\"ticket\":\"o\",\"args\":{\"options\":{\"title\":\"Import memory export\",\"extensions\":[\"json\"]}}}");
+        String path = JSON.readTree(delivered.poll(10, TimeUnit.SECONDS)).path("value").asText();
+        calls.apply("{\"call\":\"experienceVerb\",\"ticket\":\"i\",\"args\":{\"verb\":\"import\",\"args\":{\"path\":\"" + path + "\"}}}");
+        JsonNode imported = JSON.readTree(delivered.poll(10, TimeUnit.SECONDS));
+
+        assertTrue(imported.path("ok").asBoolean(), imported.toString());
+        assertEquals(List.of("experience {\"kind\":\"import\",\"path\":\"" + path + "\"}"), engineCalls);
+    }
+
+    @Test
+    public void listingTheVersionsIsAReadingAndPuttingOneBackMayTakeMinutes() throws Exception {
+        MemoryCalls memory = new MemoryCalls((tool, arguments) -> OK, () -> "shared", null);
+        ScreenCall verb = memory.calls().get("experienceVerb");
+
+        assertEquals(Duration.ofSeconds(30), verb.deadline().apply(JSON.readTree("{\"verb\":\"restore\",\"args\":{}}")));
+        assertEquals(Duration.ofMinutes(10), verb.deadline().apply(JSON.readTree("{\"verb\":\"restore\",\"args\":{\"name\":\"v1.zip\"}}")));
+        assertEquals(Duration.ofMinutes(10), verb.deadline().apply(JSON.readTree("{\"verb\":\"load\",\"args\":{}}")));
+    }
+
+    private static void pause(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 }

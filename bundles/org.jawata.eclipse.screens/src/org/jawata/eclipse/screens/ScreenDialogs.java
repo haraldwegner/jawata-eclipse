@@ -16,7 +16,7 @@ import org.eclipse.swt.widgets.Shell;
  * dialogs. Each is called from the worker that answers the call and shown on the interface thread, which the page's call has already let go.
  * A window that has closed answers no and chooses no file.
  */
-final class ScreenDialogs implements Predicate<String>, MemoryCalls.Files {
+final class ScreenDialogs implements Predicate<String>, ScreenFiles {
 
     private final Shell shell;
     private final String title;
