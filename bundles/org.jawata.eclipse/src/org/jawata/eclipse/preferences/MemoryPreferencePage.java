@@ -149,7 +149,10 @@ public final class MemoryPreferencePage extends PreferencePage implements IWorkb
         String tip = mouseover(key, " A change takes effect when Eclipse restarts.");
         label(form, key, tip);
         Combo choice = new Combo(form, SWT.READ_ONLY);
-        choice.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
+        GridData fills = new GridData(SWT.FILL, SWT.CENTER, true, false);
+        // without a width to start from the choice asks for its longest item, which pushed the page 12 points past what Preferences shows it
+        fills.widthHint = 260;
+        choice.setLayoutData(fills);
         choice.setToolTipText(tip);
         List<String> values = new ArrayList<>(List.of("", "workspace"));
         return new SettingField() {

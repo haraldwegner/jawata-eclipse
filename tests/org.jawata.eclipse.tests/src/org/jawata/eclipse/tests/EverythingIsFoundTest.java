@@ -213,24 +213,52 @@ public class EverythingIsFoundTest {
         });
         PreferenceDialog dialog = Await.found("Preferences to open at the Chat page", EverythingIsFoundTest::openPreferences);
         try {
-            // Preferences opens 749 wide on a person's Eclipse and does not grow for its page (C25c): the page must ask for no more than it gets
-            int[] wantsAndShown = UiThread.call(() -> {
-                Shell shell = dialog.getShell();
-                shell.setSize(749, shell.getSize().y);
-                shell.layout(true, true);
-                org.eclipse.swt.widgets.Control page = dialog.getSelectedPage() instanceof org.eclipse.jface.preference.IPreferencePage selected
-                    ? selected.getControl() : null;
-                int shown = page.getSize().x;
-                for (org.eclipse.swt.widgets.Composite above = page.getParent(); above != null; above = above instanceof Shell ? null : above.getParent()) {
-                    shown = Math.min(shown, above.getClientArea().width);
-                }
-                return new int[] {page.computeSize(org.eclipse.swt.SWT.DEFAULT, org.eclipse.swt.SWT.DEFAULT).x, shown};
+            UiThread.call(() -> {
+                dialog.getShell().setSize(749, dialog.getShell().getSize().y);
+                dialog.getShell().layout(true, true);
+                return null;
             });
-            assertTrue(wantsAndShown[0] <= wantsAndShown[1], "the Chat page asks for " + wantsAndShown[0] + " points across and the person sees "
-                + wantsAndShown[1]);
             UxPicture.picture("chat-page.png");
         } finally {
             UiThread.call(dialog::close);
+        }
+    }
+
+    /**
+     * Preferences opens 749 wide on a person's Eclipse and does not grow for its page (C25c), so each of jawata's native pages must ask for no
+     * more width than it is shown; otherwise its sentences sit behind a sideways scroller. (Seats and Workflow are drawn by the screens and widen
+     * the dialog themselves, SeatsPagesTest.)
+     */
+    @Test
+    public void everyNativeJawataPageFitsThePreferencesDialog() throws Exception {
+        for (String id : List.of("org.jawata.eclipse.chat.preferences", "org.jawata.eclipse.preferences.memory", "org.jawata.eclipse.preferences.jawata")) {
+            Entry page = new Entry(id, "", "org.eclipse.ui.window.preferences", "preferencePageId", id, "");
+            Display.getDefault().asyncExec(() -> {
+                try {
+                    run(page);
+                } catch (Exception failed) {
+                    throw new IllegalStateException(failed);
+                }
+            });
+            PreferenceDialog dialog = Await.found("Preferences to open at " + id, EverythingIsFoundTest::openPreferences);
+            try {
+                int[] wantsAndShown = UiThread.call(() -> {
+                    Shell shell = dialog.getShell();
+                    shell.setSize(749, shell.getSize().y);
+                    shell.layout(true, true);
+                    org.eclipse.swt.widgets.Control control = ((org.eclipse.jface.preference.IPreferencePage) dialog.getSelectedPage()).getControl();
+                    int shown = control.getSize().x;
+                    for (org.eclipse.swt.widgets.Composite above = control.getParent(); above != null;
+                        above = above instanceof Shell ? null : above.getParent()) {
+                        shown = Math.min(shown, above.getClientArea().width);
+                    }
+                    return new int[] {control.computeSize(org.eclipse.swt.SWT.DEFAULT, org.eclipse.swt.SWT.DEFAULT).x, shown};
+                });
+                assertTrue(wantsAndShown[0] <= wantsAndShown[1], id + " asks for " + wantsAndShown[0] + " points across and the person sees "
+                    + wantsAndShown[1]);
+            } finally {
+                UiThread.call(dialog::close);
+            }
         }
     }
 
