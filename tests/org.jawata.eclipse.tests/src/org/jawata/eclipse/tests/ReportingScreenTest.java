@@ -1,7 +1,6 @@
 package org.jawata.eclipse.tests;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayDeque;
@@ -45,30 +44,13 @@ public class ReportingScreenTest {
 
     /** The browser showing the screen, found in the workbench window as a person would find it on the screen. */
     private static Optional<Browser> browser() {
-        return UiThread.call(() -> {
-            Deque<Control> toVisit = new ArrayDeque<>();
-            toVisit.add(PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell());
-            while (!toVisit.isEmpty()) {
-                Control control = toVisit.pop();
-                if (control instanceof Browser found && found.getUrl().contains("#reporting")) {
-                    return Optional.of(found);
-                }
-                if (control instanceof Composite composite) {
-                    toVisit.addAll(java.util.List.of(composite.getChildren()));
-                }
-            }
-            return Optional.empty();
-        });
-    }
-
-    private static String script(Browser browser, String body) {
-        return UiThread.call(() -> String.valueOf(browser.evaluate(body)));
+        return ScreenPageProbe.page(UiThread.call(() -> PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell()), "reporting");
     }
 
     private static Browser shown() throws InterruptedException {
         try {
             return Await.found("the screen to show a reading", () -> browser().filter(found -> {
-                String text = script(found, "return document.body ? document.body.textContent : ''");
+                String text = ScreenPageProbe.script(found, "return document.body ? document.body.textContent : ''");
                 return text.contains("Nothing leaves this machine");
             }));
         } catch (AssertionError missing) {
@@ -128,7 +110,7 @@ public class ReportingScreenTest {
 
     @Test
     public void theShippedPageShowsTheFailuresTheEngineRecorded() throws Exception {
-        String text = script(shown(), "return document.body.textContent");
+        String text = ScreenPageProbe.script(shown(), "return document.body.textContent");
 
         assertTrue(text.contains("INVALID_PARAMETER"), "the failure this test recorded is on the screen: " + text);
         assertTrue(text.contains("failure shape"), text);
@@ -139,11 +121,11 @@ public class ReportingScreenTest {
     public void aPageLeftOpenAddsNothingToTheRecordingItShows() throws Exception {
         Browser browser = shown();
         // the reading the focus of opening asked for, so that what is counted below is polls and nothing else
-        script(browser, "window.jawataScreensPage.refresh(); return 1");
+        ScreenPageProbe.script(browser, "window.jawataScreensPage.refresh(); return 1");
         Thread.sleep(1500);
         long before = pile().path("events").asLong();
         for (int poll = 0; poll < 20; poll++) {
-            script(browser, "window.jawataScreensPage.refresh(); return 1");
+            ScreenPageProbe.script(browser, "window.jawataScreensPage.refresh(); return 1");
             Thread.sleep(50);
         }
         Thread.sleep(1500);
@@ -155,7 +137,7 @@ public class ReportingScreenTest {
     @Test
     public void focusingTheViewReadsAgain() throws Exception {
         Browser browser = shown();
-        script(browser, "window.jawataScreensPage.refresh(); return 1");
+        ScreenPageProbe.script(browser, "window.jawataScreensPage.refresh(); return 1");
         Thread.sleep(1500);
         long before = pile().path("events").asLong();
 
@@ -169,7 +151,7 @@ public class ReportingScreenTest {
                 throw new IllegalStateException(failed);
             }
         });
-        script(browser, "window.jawataScreensPage.refresh(); return 1");
+        ScreenPageProbe.script(browser, "window.jawataScreensPage.refresh(); return 1");
         Thread.sleep(3000);
         // the one row of the first read above, and the two a fresh reading writes (the recording and the store check); this test reads once so as not to add its own
         long grew = pile().path("events").asLong() - before;
@@ -182,12 +164,12 @@ public class ReportingScreenTest {
         Browser browser = shown();
         boolean was = pile().path("silenced").asBoolean();
         try {
-            script(browser, "document.querySelector('input[type=checkbox]').click(); return 1");
+            ScreenPageProbe.script(browser, "document.querySelector('input[type=checkbox]').click(); return 1");
             // one read of the engine after a wait, not a poll of it: each read is a row in the recording, and the recording grows slower to read
             Thread.sleep(3000);
             assertEquals(!was, pile().path("silenced").asBoolean(), "the engine holds the switch the page was asked to set");
             // the screen shows it once the host's fresh reading is back; waiting on the page asks nothing of the engine
-            Await.found("the screen to show the switch", () -> String.valueOf(!was).equals(script(browser, "return String(document.querySelector('input[type=checkbox]').checked)")) ? Optional.of(true) : Optional.empty());
+            Await.found("the screen to show the switch", () -> String.valueOf(!was).equals(ScreenPageProbe.script(browser, "return String(document.querySelector('input[type=checkbox]').checked)")) ? Optional.of(true) : Optional.empty());
         } finally {
             EngineCalls.call("field", "{\"action\":\"silence\",\"silenced\":" + was + "}");
         }
@@ -196,13 +178,13 @@ public class ReportingScreenTest {
     @Test
     public void theScreenSitsInTheEclipseTheme() throws Exception {
         Browser browser = shown();
-        String theme = script(browser, "return document.documentElement.dataset.theme");
+        String theme = ScreenPageProbe.script(browser, "return document.documentElement.dataset.theme");
         org.eclipse.swt.graphics.Color surface = UiThread.call(() -> browser.getParent().getBackground());
         String expected = (surface.getRed() * 299 + surface.getGreen() * 587 + surface.getBlue() * 114) / 1000 < 128 ? "dark" : "light";
 
         assertEquals(expected, theme, "the screen is as light or dark as the surface it sits on");
         assertEquals(String.format("#%02x%02x%02x", surface.getRed(), surface.getGreen(), surface.getBlue()),
-            script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"), "the colour comes from the widget");
+            ScreenPageProbe.script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"), "the colour comes from the widget");
     }
 
     @Test
@@ -222,8 +204,8 @@ public class ReportingScreenTest {
                 }
                 return null;
             });
-            Await.found("the screen to turn dark", () -> "dark".equals(script(browser, "return document.documentElement.dataset.theme")) ? Optional.of(true) : Optional.empty());
-            assertEquals("#000000", script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"));
+            Await.found("the screen to turn dark", () -> "dark".equals(ScreenPageProbe.script(browser, "return document.documentElement.dataset.theme")) ? Optional.of(true) : Optional.empty());
+            assertEquals("#000000", ScreenPageProbe.script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"));
         } finally {
             UiThread.call(() -> {
                 browser.getParent().setBackground(before);
@@ -235,7 +217,7 @@ public class ReportingScreenTest {
     @Test
     public void thePageCannotBeLedAwayFromItsFolder() throws Exception {
         Browser browser = shown();
-        script(browser, "window.location.href = 'file:///etc/hostname'; return 1");
+        ScreenPageProbe.script(browser, "window.location.href = 'file:///etc/hostname'; return 1");
         Thread.sleep(1500);
 
         assertEquals(true, UiThread.call(() -> browser.getUrl().contains("#reporting")), "the page stayed where it was");

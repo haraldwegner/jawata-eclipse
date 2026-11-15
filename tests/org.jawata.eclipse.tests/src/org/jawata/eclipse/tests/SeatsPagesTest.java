@@ -137,10 +137,76 @@ public class SeatsPagesTest {
         assertEquals("", preferences.get("jawata.seats.workflow", ""), "a refused change is not held, so Apply writes no workflow");
     }
 
+    /** How much of the page's width the person sees: the narrowest client area between the page and its window, a scroller's included. */
+    private static int shownWidth(Browser page) {
+        return UiThread.call(() -> {
+            int shown = page.getSize().x;
+            for (org.eclipse.swt.widgets.Composite above = page.getParent(); above != null; above = above instanceof Shell ? null : above.getParent()) {
+                shown = Math.min(shown, above.getClientArea().width);
+            }
+            return shown;
+        });
+    }
+
     @Test
     public void theWorkflowPageWidensTheDialogUntilTheChartIsShownWhole() throws Exception {
         Browser page = open(WORKFLOW, "workflow", "developer");
-        int shown = UiThread.call(() -> page.getSize().x);
-        assertTrue(shown >= 791, "the chart needs 791 points across and the page shows " + shown);
+        int shown = shownWidth(page);
+        assertTrue(shown >= 791, "the chart needs 791 points across and the person sees " + shown + " of them");
+    }
+
+    /** Sends a change to the host as the page itself does when the person makes it, without the page's own test run through a brain. */
+    private static void send(Browser page, String seat, String change) {
+        ScreenPageProbe.script(page, "jawataHostCall(JSON.stringify({call: 'seatChange', ticket: 'test', args: {seat: '" + seat + "', change: " + change
+            + "}})); return 1");
+    }
+
+    /** Presses Apply until the preference holds the value: the change is answered off the interface thread, so the first press may come early. */
+    private void applyUntil(String key, String value) throws InterruptedException {
+        Await.found("Apply to write " + key + "=" + value, () -> {
+            ScreenPageProbe.press(dialog.getShell(), "Apply");
+            return when(value.equals(preferences.get(key, null)));
+        });
+    }
+
+    @Test
+    public void aBrainAppliedOnThePageIsTheOneTheEngineGivesTheSeat() throws Exception {
+        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        send(page, "architect", "{setting: 'brain', brain: 'codex', model: null}");
+        applyUntil("jawata.seats.brains", "architect=codex");
+
+        EclipseEngine engine = EngineStartup.running().orElseThrow();
+        String brain = engine.engine().orElseThrow().api().seats().seats().seats().stream().filter(seat -> seat.name().equals("architect"))
+            .map(org.jawata.mcp.engine.SeatSettings.Seat::brain).findFirst().orElseThrow();
+        assertEquals("codex", brain, "the engine gives the seat the brain the page applied");
+    }
+
+    @Test
+    public void theDoorAnswersWhatThePagesNeedFromTheEngineItself() throws Exception {
+        com.fasterxml.jackson.databind.JsonNode seats = new com.fasterxml.jackson.databind.ObjectMapper().readTree(
+            org.jawata.eclipse.access.SeatDoor.ofTheEngine().seats(java.util.Map.of()));
+        java.util.function.Function<String, com.fasterxml.jackson.databind.JsonNode> row = name -> java.util.stream.StreamSupport
+            .stream(seats.path("seats").spliterator(), false).filter(seat -> seat.path("name").asText().equals(name)).findFirst().orElseThrow();
+        assertTrue(row.apply("btw").path("acceptsUncontainedWrites").asBoolean(), "the side discussion's file accepts such a brain: " + row.apply("btw"));
+        assertTrue(row.apply("architect").has("acceptsUncontainedWrites") && !row.apply("architect").path("acceptsUncontainedWrites").asBoolean(),
+            "the architect's does not: " + row.apply("architect"));
+
+        preferences.put("jawata.seats.workflow", "architect=nobody,reviewer");
+        preferences.flush();
+        Browser page = open(WORKFLOW, "workflow", "is no seat");
+        assertEquals("The engine refuses a tree that breaks a rule and uses the default one in its place.", ScreenPageProbe.script(page,
+            "return [...document.querySelectorAll('p')].find(line => line.textContent.includes('is no seat')).title"),
+            "a stored tree the engine refuses reaches the page as a refusal, with why the default tree is shown");
+    }
+
+    @Test
+    public void aPlaceAppliedOnTheWorkflowPageDecidesWhoTheEngineLetsHire() throws Exception {
+        Browser page = open(WORKFLOW, "workflow", "developer");
+        send(page, "architect", "{setting: 'workflow', parent: 'pm', role: 'reviewer', escalatesTo: null}");
+        applyUntil("jawata.seats.workflow", "architect=pm,reviewer");
+
+        String hire = EngineCalls.call("hire", "{\"hirer\":\"main\",\"seat\":\"architect\",\"brief\":\"Review nothing.\",\"workingDirectory\":\""
+            + System.getProperty("java.io.tmpdir") + "\",\"steps\":[{\"tool\":\"health_check\",\"arguments\":{}}]}");
+        assertTrue(hire.contains("its hirer is pm"), "main may no longer hire the seat the page moved under pm: " + hire);
     }
 }

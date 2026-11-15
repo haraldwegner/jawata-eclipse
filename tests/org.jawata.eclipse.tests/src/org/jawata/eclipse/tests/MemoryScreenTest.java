@@ -3,9 +3,6 @@ package org.jawata.eclipse.tests;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.List;
 import java.util.Optional;
 
 import org.eclipse.swt.browser.Browser;
@@ -45,36 +42,15 @@ public class MemoryScreenTest {
     }
 
     private static Optional<Browser> browser() {
-        return UiThread.call(() -> {
-            Deque<Control> toVisit = new ArrayDeque<>();
-            toVisit.add(PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell());
-            while (!toVisit.isEmpty()) {
-                Control control = toVisit.pop();
-                if (control instanceof Browser found && found.getUrl().contains("#memory")) {
-                    return Optional.of(found);
-                }
-                if (control instanceof Composite composite) {
-                    toVisit.addAll(List.of(composite.getChildren()));
-                }
-            }
-            return Optional.empty();
-        });
-    }
-
-    private static String script(Browser browser, String body) {
-        return UiThread.call(() -> String.valueOf(browser.evaluate(body)));
-    }
-
-    private static String text(Browser browser) {
-        return script(browser, "return document.body ? document.body.textContent : ''");
+        return ScreenPageProbe.page(UiThread.call(() -> PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell()), "memory");
     }
 
     private static void press(Browser browser, String words) {
-        script(browser, "const b = [...document.querySelectorAll('button')].find(one => one.textContent === '" + words + "'); b.click(); return 1");
+        ScreenPageProbe.script(browser, "const b = [...document.querySelectorAll('button')].find(one => one.textContent === '" + words + "'); b.click(); return 1");
     }
 
     private static Browser shown() throws InterruptedException {
-        return Await.found("the screen to show the store", () -> browser().filter(found -> text(found).contains("What the store holds")));
+        return Await.found("the screen to show the store", () -> browser().filter(found -> ScreenPageProbe.text(found).contains("What the store holds")));
     }
 
     /** The question dialog open in the workbench with these words in it, as the person would see it. */
@@ -123,7 +99,7 @@ public class MemoryScreenTest {
 
     @Test
     public void theShippedPageShowsTheStoreThisEclipseOpens() throws Exception {
-        String shown = text(shown());
+        String shown = ScreenPageProbe.text(shown());
 
         assertTrue(shown.contains(entries() + " entries"), "the count is the engine's: " + shown);
         assertTrue(shown.contains("held in memory only"), "the test Eclipse's store is the in-memory one, and the page says so: " + shown);
@@ -148,7 +124,7 @@ public class MemoryScreenTest {
             }
         });
 
-        Await.found("the page to show the new count", () -> text(browser).contains(now + " entries") ? Optional.of(true) : Optional.empty());
+        Await.found("the page to show the new count", () -> ScreenPageProbe.text(browser).contains(now + " entries") ? Optional.of(true) : Optional.empty());
     }
 
     @Test
@@ -161,9 +137,9 @@ public class MemoryScreenTest {
         Browser browser = shown();
         press(browser, "Curation…");
         // the entry the engine holds is listed by the page, which a host that answered nothing could not do
-        Await.found("the page to list the entry", () -> text(browser).contains(summary) ? Optional.of(true) : Optional.empty());
+        Await.found("the page to list the entry", () -> ScreenPageProbe.text(browser).contains(summary) ? Optional.of(true) : Optional.empty());
 
-        script(browser, "const row = [...document.querySelectorAll('li')].find(li => li.textContent.includes('" + summary + "'));"
+        ScreenPageProbe.script(browser, "const row = [...document.querySelectorAll('li')].find(li => li.textContent.includes('" + summary + "'));"
             + " [...row.querySelectorAll('button')].find(b => b.textContent === 'Promote').click(); return 1");
 
         Await.found("the engine to hold the entry as accepted", () -> {
@@ -173,7 +149,7 @@ public class MemoryScreenTest {
                 return Optional.empty();
             }
         });
-        Await.found("the page to say what it did", () -> text(browser).contains("Promoted to accepted.") ? Optional.of(true) : Optional.empty());
+        Await.found("the page to say what it did", () -> ScreenPageProbe.text(browser).contains("Promoted to accepted.") ? Optional.of(true) : Optional.empty());
     }
 
     /** The status the engine's own list gives the entry with this summary, or empty text when it lists none. */
@@ -198,7 +174,7 @@ public class MemoryScreenTest {
             return null;
         });
 
-        Await.found("the page to say nothing changed", () -> text(browser).contains("Cancelled: nothing was changed.") ? Optional.of(true) : Optional.empty());
+        Await.found("the page to say nothing changed", () -> ScreenPageProbe.text(browser).contains("Cancelled: nothing was changed.") ? Optional.of(true) : Optional.empty());
         assertEquals(before, entries(), "the store holds what it held");
     }
 
@@ -217,7 +193,7 @@ public class MemoryScreenTest {
         int answeredWhileRunning = 0;
         long slowest = 0;
         long giveUp = System.nanoTime() + java.util.concurrent.TimeUnit.MINUTES.toNanos(5);
-        while (java.util.concurrent.CompletableFuture.supplyAsync(() -> text(browser)).get(2, java.util.concurrent.TimeUnit.SECONDS).contains("running “load”…")
+        while (java.util.concurrent.CompletableFuture.supplyAsync(() -> ScreenPageProbe.text(browser)).get(2, java.util.concurrent.TimeUnit.SECONDS).contains("running “load”…")
             && System.nanoTime() < giveUp) {
             long started = System.nanoTime();
             java.util.concurrent.CompletableFuture.runAsync(() -> UiThread.call(() -> null)).get(2, java.util.concurrent.TimeUnit.SECONDS);
@@ -231,6 +207,6 @@ public class MemoryScreenTest {
         assertTrue(pressMillis < 1000, "pressing Load returned at once, the Load is not run inside the page's call: " + pressMillis + " ms");
         assertTrue(answeredWhileRunning > 0, "the Load was still running when the agent's route and the workbench were asked");
         assertTrue(slowest < 2000, "neither waited on the Load: the slowest answer took " + slowest + " ms");
-        Await.found("the Load to say what it did", () -> text(browser).contains("Status of “load”") && !text(browser).contains("running") ? Optional.of(true) : Optional.empty());
+        Await.found("the Load to say what it did", () -> ScreenPageProbe.text(browser).contains("Status of “load”") && !ScreenPageProbe.text(browser).contains("running") ? Optional.of(true) : Optional.empty());
     }
 }

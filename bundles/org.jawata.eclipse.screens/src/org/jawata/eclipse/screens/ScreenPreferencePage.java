@@ -1,14 +1,12 @@
 package org.jawata.eclipse.screens;
 
-import java.util.Map;
-import java.util.Optional;
-
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.IExecutableExtension;
 import org.eclipse.jface.preference.PreferencePage;
 import org.eclipse.swt.graphics.Point;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
+import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 import org.jawata.eclipse.access.SeatDoor;
@@ -23,10 +21,9 @@ public final class ScreenPreferencePage extends PreferencePage implements IWorkb
     /** The width the Workflow chart needs, measured on the studio's view: its boxes and the Helpers beside main. */
     static final int WORKFLOW_WIDTH = 791;
 
+    private final SeatDoor door = SeatDoor.ofTheEngine();
     private String screen = "";
     private SeatsCalls seats;
-    private ScreenCalls calls;
-    private ScreensHost host;
 
     @Override
     public void setInitializationData(IConfigurationElement config, String propertyName, Object data) {
@@ -46,40 +43,9 @@ public final class ScreenPreferencePage extends PreferencePage implements IWorkb
 
     @Override
     protected Control createContents(Composite parent) {
-        seats = new SeatsCalls(new SeatsCalls.Door() {
-            @Override
-            public String seats(Map<String, String> proposed) {
-                return SeatDoor.seats(proposed);
-            }
-
-            @Override
-            public String workflow(Map<String, String> proposed) {
-                return SeatDoor.workflow(proposed);
-            }
-
-            @Override
-            public Optional<String> check(Map<String, String> proposed) {
-                return SeatDoor.check(proposed);
-            }
-
-            @Override
-            public String brains() {
-                return SeatDoor.brains();
-            }
-
-            @Override
-            public String probe(String brain, String model) {
-                return SeatDoor.probe(brain, model);
-            }
-        }, SeatDoor.stored(), "workflow".equals(screen));
-        calls = new ScreenCalls(seats, message -> host.deliver(message), () -> ScreenTheme.of(host.control()));
-        host = new ScreensHost(parent, ScreenPages.urlOf(screen), calls);
-        Runnable stopWatching = ScreenTheme.watch(host.control().getDisplay(), () -> host.deliver(ScreenTheme.changed(host.control())));
-        host.control().addDisposeListener(event -> {
-            stopWatching.run();
-            calls.close();
-        });
-        return host.control();
+        seats = new SeatsCalls(door, "workflow".equals(screen));
+        // a page of the dialog asks the person nothing of its own: Apply and Cancel are its questions
+        return ScreenMount.mount(parent, screen, seats, question -> false).control();
     }
 
     /** The Workflow chart asks for its width, so all of it can be reached, shown or by scrolling sideways. */
@@ -97,7 +63,7 @@ public final class ScreenPreferencePage extends PreferencePage implements IWorkb
         super.setVisible(visible);
         Control page = getControl();
         if (visible && "workflow".equals(screen) && page != null && !page.isDisposed()) {
-            int missing = WORKFLOW_WIDTH - page.getSize().x;
+            int missing = WORKFLOW_WIDTH - visibleWidth(page);
             if (missing > 0) {
                 Point size = getShell().getSize();
                 getShell().setSize(size.x + missing, size.y);
@@ -107,15 +73,28 @@ public final class ScreenPreferencePage extends PreferencePage implements IWorkb
     }
 
     /**
-     * OK and Apply: what the page held becomes the workspace's preferences, which the engine reads at the next hire. Each page writes only its
-     * own settings, because OK applies every open page: the Seats page writes on and off and the brains, the Workflow page the workflow.
+     * How much of a control's width the person sees: the narrowest client area between it and its window, since a scroller around it may be
+     * narrower than the control itself.
+     *
+     * @param control the control
+     * @return the width shown
+     */
+    static int visibleWidth(Control control) {
+        int shown = control.getSize().x;
+        for (Composite above = control.getParent(); above != null; above = above instanceof Shell ? null : above.getParent()) {
+            shown = Math.min(shown, above.getClientArea().width);
+        }
+        return shown;
+    }
+
+    /**
+     * OK and Apply: what the page held becomes the workspace's preferences, which the engine reads at the next hire. Each page holds and writes
+     * only its own settings, because OK applies every open page: the Seats page the switches and the brains, the Workflow page the workflow.
      */
     @Override
     public boolean performOk() {
         if (seats != null) {
-            Map<String, String> held = seats.held();
-            SeatDoor.store("workflow".equals(screen) ? Map.of(SeatsCalls.WORKFLOW, held.get(SeatsCalls.WORKFLOW))
-                : Map.of(SeatsCalls.OFF, held.get(SeatsCalls.OFF), SeatsCalls.BRAINS, held.get(SeatsCalls.BRAINS)));
+            door.store(seats.held());
         }
         return true;
     }

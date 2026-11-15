@@ -12,6 +12,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import org.jawata.eclipse.access.SeatDoor;
 import org.jawata.eclipse.screens.ScreenCalls;
 import org.jawata.eclipse.screens.SeatsCalls;
 import org.junit.jupiter.api.AfterEach;
@@ -20,30 +21,47 @@ import org.junit.jupiter.api.Test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-/** Plan Stage 25j: the Seats and Workflow pages' calls on a stand-in door: a change is held only once the engine would take it, and none is written. */
+/**
+ * Plan Stage 25j: the Seats and Workflow pages' calls on a stand-in door. A page holds only the settings it writes, a change is held only once
+ * the engine would take it, and the change reaches the door as the page sent it; nothing is written.
+ */
 public class SeatsCallsTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    private final List<Map<String, String>> checked = new CopyOnWriteArrayList<>();
+    /** What the stand-in was asked, as held settings and the change sent. */
+    private final List<String> edits = new CopyOnWriteArrayList<>();
     private final BlockingQueue<String> delivered = new LinkedBlockingQueue<>();
     private volatile String refusal = "";
 
-    private final SeatsCalls seats = new SeatsCalls(new SeatsCalls.Door() {
+    /** A door whose stored settings are pm off and a brain for developer, and whose edit gives back what a test sets. */
+    private final SeatDoor door = new SeatDoor() {
         @Override
-        public String seats(Map<String, String> proposed) {
-            return "{\"seats\":[],\"errors\":[],\"shown\":" + JSON.valueToTree(proposed) + "}";
+        public Map<String, String> stored(List<String> keys) {
+            Map<String, String> all = Map.of(OFF, "pm", BRAINS, "developer=codex", WORKFLOW, "developer=pm,worker");
+            return keys.stream().collect(java.util.stream.Collectors.toMap(key -> key, all::get));
         }
 
         @Override
-        public String workflow(Map<String, String> proposed) {
-            return "{\"rows\":[],\"errors\":[],\"refusals\":[]}";
+        public void store(Map<String, String> held) {
+            throw new AssertionError("nothing is written by the calls");
         }
 
         @Override
-        public Optional<String> check(Map<String, String> proposed) {
-            checked.add(Map.copyOf(proposed));
-            return refusal.isEmpty() ? Optional.empty() : Optional.of(refusal);
+        public String seats(Map<String, String> held) {
+            return "{\"seats\":[],\"errors\":[],\"refusals\":[],\"shown\":" + JSON.valueToTree(held) + "}";
+        }
+
+        @Override
+        public String workflow(Map<String, String> held) {
+            return "{\"rows\":[],\"errors\":[],\"refusals\":[],\"shown\":" + JSON.valueToTree(held) + "}";
+        }
+
+        @Override
+        public Edit edit(Map<String, String> held, String seat, JsonNode change) {
+            edits.add(new java.util.TreeMap<>(held) + " " + seat + " " + change);
+            return new Edit(Map.of(OFF, "pm,architect", BRAINS, "developer=codex;architect=copilot", WORKFLOW, "architect=pm,reviewer"),
+                refusal.isEmpty() ? Optional.empty() : Optional.of(refusal));
         }
 
         @Override
@@ -55,15 +73,19 @@ public class SeatsCallsTest {
         public String probe(String brain, String model) {
             return "{\"brain\":\"" + brain + "\",\"ok\":true}";
         }
-    }, Map.of("jawata.seats.off", "pm", "jawata.seats.brains", "", "jawata.seats.workflow", ""), false);
-    private final ScreenCalls calls = new ScreenCalls(seats, delivered::add, () -> "{\"theme\":\"light\"}");
+    };
+
+    private ScreenCalls calls;
 
     @AfterEach
     void stop() {
-        calls.close();
+        if (calls != null) {
+            calls.close();
+        }
     }
 
-    private JsonNode ask(String call, String args) throws Exception {
+    private JsonNode ask(SeatsCalls seats, String call, String args) throws Exception {
+        calls = new ScreenCalls(seats, delivered::add, () -> "{\"theme\":\"light\"}");
         calls.apply("{\"call\":\"" + call + "\",\"ticket\":\"t\",\"args\":" + args + "}");
         String answer = delivered.poll(20, TimeUnit.SECONDS);
         assertTrue(answer != null, "the answer arrived");
@@ -71,35 +93,39 @@ public class SeatsCallsTest {
     }
 
     @Test
-    public void aChangeTheEngineTakesIsHeldAndShownAndAResetTakesItBack() throws Exception {
-        JsonNode off = ask("seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"enabled\",\"value\":false}}");
-        assertTrue(off.path("ok").asBoolean(), off.toString());
-        assertEquals("pm,architect", seats.held().get("jawata.seats.off"), "the stored seat stays off and the new one joins it");
-        assertEquals("pm,architect", off.path("value").path("shown").path("jawata.seats.off").asText(), "the answer is the seats with what is held");
+    public void theSeatsPageHoldsOnlyTheSwitchesAndTheBrainsAndKeepsWhatTheEngineTook() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+        assertEquals(Map.of(SeatDoor.OFF, "pm", SeatDoor.BRAINS, "developer=codex"), seats.held(), "it starts from what is stored, its own two only");
 
-        ask("seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"brain\",\"brain\":\"codex\",\"model\":null}}");
-        assertEquals("architect=codex", seats.held().get("jawata.seats.brains"));
-        ask("seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"reset\"}}");
-        assertEquals("pm", seats.held().get("jawata.seats.off"), "Reset takes back the seat's switch");
-        assertEquals("", seats.held().get("jawata.seats.brains"), "and its brain");
+        JsonNode off = ask(seats, "seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"enabled\",\"value\":false}}");
+
+        assertTrue(off.path("ok").asBoolean(), off.toString());
+        assertEquals(Map.of(SeatDoor.OFF, "pm,architect", SeatDoor.BRAINS, "developer=codex;architect=copilot"), seats.held(),
+            "it keeps the engine's values for its own settings, and not the workflow the engine also answered");
+        assertEquals("pm,architect", off.path("value").path("shown").path(SeatDoor.OFF).asText(), "the answer is the seats with what is now held");
+        assertEquals(List.of("{jawata.seats.brains=developer=codex, jawata.seats.off=pm} architect {\"setting\":\"enabled\",\"value\":false}"), edits,
+            "the door was given what the page held and the change as the page sent it");
+    }
+
+    @Test
+    public void theWorkflowPageHoldsOnlyTheWorkflow() throws Exception {
+        SeatsCalls workflow = new SeatsCalls(door, true);
+        assertEquals(Map.of(SeatDoor.WORKFLOW, "developer=pm,worker"), workflow.held());
+
+        ask(workflow, "seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"workflow\",\"parent\":\"pm\",\"role\":\"reviewer\"}}");
+
+        assertEquals(Map.of(SeatDoor.WORKFLOW, "architect=pm,reviewer"), workflow.held());
     }
 
     @Test
     public void aChangeTheEngineRefusesIsNotHeldAndThePageIsGivenTheEnginesWords() throws Exception {
         refusal = "the engine would refuse this tree: developer: it is a reviewer";
-        JsonNode refused = ask("seatChange", "{\"seat\":\"developer\",\"change\":{\"setting\":\"workflow\",\"parent\":\"pm\",\"role\":\"reviewer\",\"escalatesTo\":null}}");
+        SeatsCalls workflow = new SeatsCalls(door, true);
+
+        JsonNode refused = ask(workflow, "seatChange", "{\"seat\":\"developer\",\"change\":{\"setting\":\"workflow\",\"parent\":\"pm\",\"role\":\"reviewer\"}}");
 
         assertFalse(refused.path("ok").asBoolean(), refused.toString());
         assertEquals(refusal, refused.path("error").asText());
-        assertEquals("", seats.held().get("jawata.seats.workflow"), "nothing was held");
-        assertEquals("developer=pm,reviewer", checked.get(0).get("jawata.seats.workflow"), "the engine was asked about the change as the page made it");
-    }
-
-    @Test
-    public void aChangeThesePagesDoNotMakeIsRefusedBeforeTheEngineIsAsked() throws Exception {
-        JsonNode refused = ask("seatChange", "{\"seat\":\"architect\",\"change\":{\"setting\":\"clients\",\"value\":[]}}");
-        assertFalse(refused.path("ok").asBoolean(), refused.toString());
-        assertTrue(refused.path("error").asText().contains("is not a change these pages make"), refused.toString());
-        assertTrue(checked.isEmpty(), "the engine was not asked");
+        assertEquals(Map.of(SeatDoor.WORKFLOW, "developer=pm,worker"), workflow.held(), "nothing was held");
     }
 }
