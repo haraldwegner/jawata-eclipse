@@ -215,10 +215,10 @@ public class SeatsPagesTest {
 
     /**
      * Stage 25m (28h D56 (f)): main's Brain list offers the models its brain's own session offers, read by the engine from that brain's adapter
-     * when the person opens the list and not before. The adapter is the engine's stand-in ACP agent, so no paid program starts.
+     * when the person opens main's row and not before. The adapter is the engine's stand-in ACP agent, so no paid program starts.
      */
     @Test
-    public void aConversationBrainsModelsAreTheOnesItsOwnSessionOffersAskedWhenTheListOpens() throws Exception {
+    public void aConversationBrainsModelsAreTheOnesItsOwnSessionOffersAskedWhenItsRowOpens() throws Exception {
         java.nio.file.Path agentDir = java.nio.file.Files.createTempDirectory("jawata-seats-models-");
         try {
             try (java.io.InputStream in = SeatsPagesTest.class.getResourceAsStream("/test-resources/acp/FakeAcpAgent.java.txt")) {
