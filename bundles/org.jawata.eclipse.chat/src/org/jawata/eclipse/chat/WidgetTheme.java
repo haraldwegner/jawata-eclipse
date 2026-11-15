@@ -19,9 +19,10 @@ import org.eclipse.swt.widgets.Tree;
  * surface the chat is shown on and of probe widgets (a text field, a tree) that Eclipse's theme has styled, and its fonts. Which input is
  * which value is {@link ChatTheme}'s; this class only answers what a value is now, as CSS text. Two values are not Eclipse's own and
  * are said so here: the border and the person's own messages are mixed from the surface's colours so they follow any theme, and the
- * success and warning colours are fixed, because Eclipse has no theme colour for either.
+ * success and warning colours are fixed, because Eclipse has no theme colour for either. Since Sprint 28k Stage 25l the screens read a
+ * colour and a font family through this class, so the chat and the screens follow Eclipse's theme the same way.
  */
-final class WidgetTheme implements Function<ChatTheme.Value, String> {
+public final class WidgetTheme implements Function<ChatTheme.Value, String> {
 
     /** Eclipse has no theme colour for success; the view's own green reads on a light and a dark surface. */
     static final String SUCCESS = "#2e9d57";
@@ -89,8 +90,13 @@ final class WidgetTheme implements Function<ChatTheme.Value, String> {
         return "\"" + fonts[0].getName().replace("\"", "") + "\", sans-serif";
     }
 
-    /** A colour as {@code #rrggbb}. */
-    static String hex(Color color) {
+    /**
+     * A colour as {@code #rrggbb}.
+     *
+     * @param color the colour
+     * @return its CSS text
+     */
+    public static String hex(Color color) {
         return hex(color.getRGB());
     }
 

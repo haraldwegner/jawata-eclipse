@@ -81,9 +81,10 @@ test('a failed call rejects with the host\'s words', async () => {
 
 test('a theme event from the host restyles the page', () => {
   const { receive } = createEclipsePort(fakeBridge());
-  receive({ kind: 'theme', theme: 'light', background: '#fafafa', foreground: '#000000', font: 'x', fontSize: '9pt' });
+  receive({ kind: 'theme', theme: 'light', background: '#fafafa', foreground: '#000000', accent: '#3366cc', font: 'x', fontSize: '9pt' });
   assert.equal(root.dataset.theme, 'light');
   assert.equal(root.style.props['--screen-background'], '#fafafa');
+  assert.equal(root.style.props['--screen-accent'], '#3366cc', 'the accent is the host\'s');
 });
 
 test('a store action crosses as its verb and arguments, which the Java host checks against its own list', async () => {

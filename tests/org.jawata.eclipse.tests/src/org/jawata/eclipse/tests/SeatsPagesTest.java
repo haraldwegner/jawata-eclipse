@@ -84,6 +84,19 @@ public class SeatsPagesTest {
         return condition ? Optional.of(true) : Optional.empty();
     }
 
+    /**
+     * D17: the Seats block the ux report removes (section 6 item 5: T2, the seat counts) is not on the page, looked for by the studio's own words
+     * (jawata-studio v4.6.3, quoted in {@code 28k-CR3-evidence/25l-comparison.md} section 3).
+     */
+    @Test
+    public void theSeatCountsAreNotShown() throws Exception {
+        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        String text = ScreenPageProbe.script(page, "return document.body.textContent + ' ' + [...document.querySelectorAll('[title]')].map(e => e.title).join(' ')");
+        for (String studioWords : java.util.List.of("hired by other seats", "you type ·", "narrow engineering role", "Open a row for when")) {
+            assertTrue(!text.contains(studioWords), "T2, the seat counts, is not on the page: \"" + studioWords + "\" is");
+        }
+    }
+
     @Test
     public void aSwitchWaitsForApplyAndTheEngineThenRefusesTheSeat() throws Exception {
         Browser page = open(SEATS, "seats", "architect (/refactor)");

@@ -21,6 +21,10 @@ function applyTheme(theme) {
   root.dataset.theme = theme.theme;
   root.style.setProperty('--screen-background', theme.background);
   root.style.setProperty('--screen-foreground', theme.foreground);
+  if (theme.accent) {
+    // Eclipse's selection colour, as the chat's accent: ticked boxes, focus and chosen rows follow the workbench's theme
+    root.style.setProperty('--screen-accent', theme.accent);
+  }
   root.style.setProperty('--screen-font', theme.font);
   root.style.setProperty('--screen-font-size', theme.fontSize);
 }

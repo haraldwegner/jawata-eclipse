@@ -46,12 +46,15 @@ final class ScreenTheme {
         Color background = surface.getBackground();
         boolean dark = (background.getRed() * 299 + background.getGreen() * 587 + background.getBlue() * 114) / 1000 < 128;
         FontData font = JFaceResources.getDefaultFont().getFontData()[0];
+        // the accent is the selection colour, the chat's accent too, so ticked boxes and focus follow the workbench's theme
         return JSON.createObjectNode().put("theme", dark ? "dark" : "light").put("background", hex(background)).put("foreground", hex(surface.getForeground()))
+            .put("accent", hex(surface.getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION)))
             .put("font", "'" + font.getName() + "', sans-serif").put("fontSize", font.getHeight() + "pt");
     }
 
+    /** A colour as the chat writes it, so the chat and the screens read Eclipse's colours one way. */
     private static String hex(Color color) {
-        return String.format("#%02x%02x%02x", color.getRed(), color.getGreen(), color.getBlue());
+        return org.jawata.eclipse.chat.WidgetTheme.hex(color);
     }
 
     /**

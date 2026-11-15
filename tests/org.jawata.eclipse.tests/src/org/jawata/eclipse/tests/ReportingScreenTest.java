@@ -189,29 +189,81 @@ public class ReportingScreenTest {
 
     @Test
     public void aChangeOfTheWorkbenchThemeRestylesAnOpenScreen() throws Exception {
+        // D21 on Eclipse's light and dark themes: background, text and accent follow the workbench, and the page tells the browser its scheme,
+        // so the browser's own buttons, boxes and lists are light or dark with it (no dark page in a light workbench, nor the reverse)
         Browser browser = shown();
         org.eclipse.swt.graphics.Color before = UiThread.call(() -> browser.getParent().getBackground());
+        org.eclipse.swt.graphics.Color beforeText = UiThread.call(() -> browser.getParent().getForeground());
+        String accent = UiThread.call(() -> {
+            org.eclipse.swt.graphics.RGB selection = browser.getDisplay().getSystemColor(org.eclipse.swt.SWT.COLOR_LIST_SELECTION).getRGB();
+            return String.format("#%02x%02x%02x", selection.red, selection.green, selection.blue);
+        });
         try {
-            UiThread.call(() -> {
-                browser.getParent().setBackground(browser.getDisplay().getSystemColor(org.eclipse.swt.SWT.COLOR_BLACK));
-                // the system's own announcement that its settings changed, which SWT sends to a display's listeners with this method
-                try {
-                    java.lang.reflect.Method send = org.eclipse.swt.widgets.Display.class.getDeclaredMethod("sendEvent", int.class, org.eclipse.swt.widgets.Event.class);
-                    send.setAccessible(true);
-                    send.invoke(browser.getDisplay(), org.eclipse.swt.SWT.Settings, new org.eclipse.swt.widgets.Event());
-                } catch (ReflectiveOperationException cannot) {
-                    throw new IllegalStateException(cannot);
-                }
-                return null;
-            });
-            Await.found("the screen to turn dark", () -> "dark".equals(ScreenPageProbe.script(browser, "return document.documentElement.dataset.theme")) ? Optional.of(true) : Optional.empty());
-            assertEquals("#000000", ScreenPageProbe.script(browser, "return document.documentElement.style.getPropertyValue('--screen-background')"));
+            for (String scheme : java.util.List.of("light", "dark")) {
+                int ground = "light".equals(scheme) ? org.eclipse.swt.SWT.COLOR_WHITE : org.eclipse.swt.SWT.COLOR_BLACK;
+                int text = "light".equals(scheme) ? org.eclipse.swt.SWT.COLOR_BLACK : org.eclipse.swt.SWT.COLOR_WHITE;
+                UiThread.call(() -> {
+                    browser.getParent().setBackground(browser.getDisplay().getSystemColor(ground));
+                    browser.getParent().setForeground(browser.getDisplay().getSystemColor(text));
+                    // the system's own announcement that its settings changed, which SWT sends to a display's listeners with this method
+                    try {
+                        java.lang.reflect.Method send = org.eclipse.swt.widgets.Display.class.getDeclaredMethod("sendEvent", int.class, org.eclipse.swt.widgets.Event.class);
+                        send.setAccessible(true);
+                        send.invoke(browser.getDisplay(), org.eclipse.swt.SWT.Settings, new org.eclipse.swt.widgets.Event());
+                    } catch (ReflectiveOperationException cannot) {
+                        throw new IllegalStateException(cannot);
+                    }
+                    return null;
+                });
+                String background = "light".equals(scheme) ? "#ffffff" : "#000000";
+                Await.found("the screen to turn " + scheme, () -> background.equals(ScreenPageProbe.script(browser,
+                    "return document.documentElement.style.getPropertyValue('--screen-background')")) ? Optional.of(true) : Optional.empty());
+                assertEquals(scheme, ScreenPageProbe.script(browser, "return document.documentElement.dataset.theme"), "the screen is " + scheme);
+                assertEquals("light".equals(scheme) ? "#000000" : "#ffffff", ScreenPageProbe.script(browser,
+                    "return document.documentElement.style.getPropertyValue('--screen-foreground')"), "its text is the workbench's");
+                assertEquals(accent, ScreenPageProbe.script(browser, "return document.documentElement.style.getPropertyValue('--screen-accent')"),
+                    "its accent is the workbench's selection colour");
+                assertEquals(scheme, ScreenPageProbe.script(browser, "return getComputedStyle(document.documentElement).colorScheme"),
+                    "the browser draws its own controls " + scheme);
+            }
         } finally {
             UiThread.call(() -> {
                 browser.getParent().setBackground(before);
+                browser.getParent().setForeground(beforeText);
                 return null;
             });
         }
+    }
+
+    /**
+     * D17: the 20 Reporting blocks the ux report removes (section 6 item 5: R6, R12 to R19, R23, R24, R33 to R41) are not on the screen. Each
+     * is looked for by the studio's own words (jawata-studio v4.6.3, quoted in {@code 28k-CR3-evidence/25l-comparison.md} section 3); a
+     * block whose text is only the engine's (a project's key, path, problem or remedy, a channel's role) can only appear under its section's
+     * heading, so that heading's absence answers for it.
+     */
+    @Test
+    public void theBlocksTheUxReportRemovesAreNotShown() throws Exception {
+        String text = ScreenPageProbe.script(shown(), "return document.body.textContent + ' ' + [...document.querySelectorAll('[title]')].map(e => e.title).join(' ')");
+        java.util.Map<String, String> removed = new java.util.LinkedHashMap<>();
+        removed.put("R6 share through JAWATA", "went through JAWATA");
+        removed.put("R12 to R19 projects needing attention", "Projects needing attention");
+        removed.put("R12 to R19, in the verdict", "need attention");
+        removed.put("R16 unresolved count", "cannot be read");
+        removed.put("R23 recalled knowledge", "Recalled knowledge");
+        removed.put("R24 recall sentence", "taken and never answered");
+        removed.put("R24, when nothing was seen", "Not observed yet");
+        removed.put("R33 channel reach", "Channel reach");
+        removed.put("R33 to R41, in the verdict", "dead channel");
+        removed.put("R34 no-hook line", "No hook has ever run here");
+        removed.put("R35 dead list", "Dead:");
+        removed.put("R36 no-dead line", "No dead channels");
+        removed.put("R37 quiet line", "Quiet by design");
+        removed.put("R38 every channel", "Every channel");
+        removed.put("R40 ran and emitted", "put text into the session");
+        java.util.List<String> found = removed.entrySet().stream().filter(entry -> text.contains(entry.getValue()))
+            .map(entry -> entry.getKey() + " (\"" + entry.getValue() + "\")").toList();
+        assertEquals(java.util.List.of(), found, "removed blocks on the screen");
+        assertTrue(text.contains("Go silent about failures"), "and the screen it looked at is the Reporting screen: " + text);
     }
 
     @Test
