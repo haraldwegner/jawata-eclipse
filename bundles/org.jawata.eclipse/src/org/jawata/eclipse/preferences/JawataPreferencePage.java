@@ -4,10 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.eclipse.core.runtime.preferences.ConfigurationScope;
 import org.eclipse.core.runtime.preferences.DefaultScope;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.preference.PreferencePage;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.custom.ScrolledComposite;
@@ -16,7 +14,6 @@ import org.eclipse.swt.layout.GridLayout;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Label;
-import org.eclipse.swt.widgets.Text;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkbenchPreferencePage;
 import org.jawata.eclipse.host.EclipseSettings;
@@ -25,17 +22,19 @@ import org.jawata.mcp.engine.SettingKeys;
 import org.osgi.service.prefs.BackingStoreException;
 
 /**
- * Every setting the engine reads that a person can usefully change, on one of Eclipse's preference pages (plan Stage 17, spec D5; the
- * ones the engine does not mark for the person are not offered, see {@link #offeredToThePerson}). The page is built from the engine's own list of settings, {@link SettingKeys#all()}, so a
- * setting the engine gains is on the page without anyone remembering to add it. A field left empty is a setting that is not set, and the default shown
- * with it applies; what is typed here is stored as the plug-in's Eclipse preference of the same name, which is where the engine
- * reads it. There is no key or password anywhere in it, because the connection inside Eclipse has none.
+ * Every setting the engine reads that a person can usefully change and that has no page of its own, on one of Eclipse's preference pages (plan
+ * Stage 17, spec D5; Stage 25k for the words). The page is built from the engine's own list of settings, {@link SettingKeys#all()}, so a setting
+ * the engine gains is on the page without anyone remembering to add it; the engine says who each is for ({@link #offeredToThePerson}). Each is
+ * labelled in words ({@link SettingWords}) with its dotted key in the mouseover, and a setting that is on or off is a checkbox. A field left
+ * empty is a setting that is not set, and the default shown with it applies; what is typed here is stored as the plug-in's Eclipse preference
+ * of the same name, which is where the engine reads it. There is no key or password anywhere in it, because the connection inside Eclipse has
+ * none.
  */
 public final class JawataPreferencePage extends PreferencePage implements IWorkbenchPreferencePage {
 
     private static final String PLUGIN_ID = "org.jawata.eclipse";
 
-    private final Map<String, Text> fields = new LinkedHashMap<>();
+    private final Map<String, SettingField> fields = new LinkedHashMap<>();
 
     @Override
     public void init(IWorkbench workbench) {
@@ -49,20 +48,21 @@ public final class JawataPreferencePage extends PreferencePage implements IWorkb
         scroll.setLayoutData(new GridData(SWT.FILL, SWT.FILL, true, true));
         Composite form = new Composite(scroll, SWT.NONE);
         form.setLayout(new GridLayout(2, false));
-        IEclipsePreferences chosen = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
-        IEclipsePreferences shared = ConfigurationScope.INSTANCE.getNode(PLUGIN_ID);
         IEclipsePreferences defaults = DefaultScope.INSTANCE.getNode(PLUGIN_ID);
         for (SettingKey key : offeredToThePerson(SettingKeys.all())) {
-            boolean machineWide = EclipseSettings.MACHINE_WIDE.contains(key.name());
-            String explanation = explanationOf(key, defaults.get(key.name(), key.fallback()), machineWide, System.getProperty(key.name()));
-            Label name = new Label(form, SWT.NONE);
-            name.setText(key.name());
-            name.setToolTipText(explanation);
-            Text field = new Text(form, SWT.BORDER);
-            field.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false));
-            // a machine-wide value is read from the installation's node; one stored per workspace before that is still shown until it is saved again
-            field.setText(machineWide ? shared.get(key.name(), chosen.get(key.name(), "")) : chosen.get(key.name(), ""));
-            field.setToolTipText(explanation);
+            String standing = defaults.get(key.name(), key.fallback());
+            String explanation = explanationOf(key, standing, EclipseSettings.MACHINE_WIDE.contains(key.name()), System.getProperty(key.name()));
+            String words = SettingWords.wordsFor(key).orElse(key.name());
+            SettingField field;
+            if (SettingWords.isSwitch(key)) {
+                field = SettingField.check(form, words, mouseoverOf(key, explanation), standing);
+            } else {
+                Label name = new Label(form, SWT.NONE);
+                name.setText(words);
+                name.setToolTipText(mouseoverOf(key, explanation));
+                field = SettingField.text(form, mouseoverOf(key, explanation));
+            }
+            field.show(PluginSettings.read(key.name()));
             fields.put(key.name(), field);
             Label meaning = new Label(form, SWT.WRAP);
             GridData wide = new GridData(SWT.FILL, SWT.TOP, true, false, 2, 1);
@@ -78,10 +78,10 @@ public final class JawataPreferencePage extends PreferencePage implements IWorkb
     }
 
     /**
-     * The settings meant for the person, in the engine's order: the engine says who each is for ({@link SettingKey#audience()}), so a setting
-     * it gains is offered or kept off the page by its own word and not by a list of names kept here. The launcher's settings (the distribution
-     * and workspace roots) and the experiment (symptom embedding) are not offered (his ruling of 2026-10-28); they keep working as before,
-     * from the launch properties or a stored value, and a stored value is left alone when the page is saved.
+     * The settings meant for this page, in the engine's order: the engine says who each is for ({@link SettingKey#audience()}), so a setting
+     * it gains is offered or kept off the page by its own word and not by a list of names kept here. The launcher's settings and the
+     * experiments are not offered (his ruling of 2026-10-28), and a setting with a page of its own (the seats, the memory settings) is on that
+     * page; they keep working as before, from the launch properties or a stored value, and a stored value is left alone when this page is saved.
      */
     public static List<SettingKey> offeredToThePerson(List<SettingKey> keys) {
         return keys.stream().filter(key -> key.audience() == SettingKey.Audience.PERSON).toList();
@@ -108,42 +108,39 @@ public final class JawataPreferencePage extends PreferencePage implements IWorkb
         return explanation;
     }
 
+    /**
+     * A setting's mouseover: its explanation and, after it, the setting's own name, for whoever starts Eclipse with it or reads a log.
+     *
+     * @param key         the setting
+     * @param explanation what the page says about it
+     * @return the mouseover
+     */
+    public static String mouseoverOf(SettingKey key, String explanation) {
+        return explanation + " Setting: " + key.name() + ".";
+    }
+
     /** The settings the page shows, by name, in the order they are shown. */
     public List<String> shownKeys() {
         return List.copyOf(fields.keySet());
     }
 
-    /** The field a setting is typed into; the page must have been created. */
-    public Text fieldFor(String key) {
+    /** The field a setting is set in; the page must have been created. */
+    public SettingField fieldFor(String key) {
         return fields.get(key);
     }
 
     @Override
     protected void performDefaults() {
-        fields.values().forEach(field -> field.setText(""));
+        fields.values().forEach(field -> field.show(""));
         super.performDefaults();
     }
 
     @Override
     public boolean performOk() {
-        IEclipsePreferences chosen = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
-        IEclipsePreferences shared = ConfigurationScope.INSTANCE.getNode(PLUGIN_ID);
-        fields.forEach((key, field) -> {
-            String value = field.getText().trim();
-            IEclipsePreferences home = EclipseSettings.MACHINE_WIDE.contains(key) ? shared : chosen;
-            if (home != chosen) {
-                // a machine-wide value lives in one place only: a copy stored per workspace by an earlier version is dropped
-                chosen.remove(key);
-            }
-            if (value.isEmpty()) {
-                home.remove(key);
-            } else {
-                home.put(key, value);
-            }
-        });
+        Map<String, String> values = new LinkedHashMap<>();
+        fields.forEach((key, field) -> values.put(key, field.stored()));
         try {
-            chosen.flush();
-            shared.flush();
+            PluginSettings.write(values);
         } catch (BackingStoreException e) {
             setErrorMessage("The settings could not be saved: " + e.getMessage());
             return false;

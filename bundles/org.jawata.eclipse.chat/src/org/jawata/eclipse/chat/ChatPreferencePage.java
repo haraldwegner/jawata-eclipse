@@ -60,7 +60,7 @@ public final class ChatPreferencePage extends PreferencePage implements IWorkben
         GridData agentLayout = new GridData(SWT.FILL, SWT.FILL, true, true, 2, 1);
         agentLayout.heightHint = 90;
         agent.setLayoutData(agentLayout);
-        label(page, "Leave it empty to start no agent: the chat then tells you to come here. The program is started on this machine with the folder below as its working folder.", "", 2);
+        label(page, "Leave it empty to talk to jawata's own agent; its brain is set on the Seats page, under main. The program is started on this machine with the folder below as its working folder.", "", 2);
 
         label(page, "Working folder", "The folder the agent works in.", 2);
         folder = new Text(page, SWT.BORDER | SWT.SINGLE);

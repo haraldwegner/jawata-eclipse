@@ -24,6 +24,13 @@
         the initializer says what the engine's working folders are when the person set none. -->
    <extension point="org.eclipse.ui.preferencePages">
       <page id="org.jawata.eclipse.preferences.jawata" name="jawata" class="org.jawata.eclipse.preferences.JawataPreferencePage"/>
+      <!-- Sprint 28k, Amendment 3, Stage 25k: the memory settings on a page of their own, in the ux report's order. -->
+      <page id="org.jawata.eclipse.preferences.memory" name="Memory" category="org.jawata.eclipse.preferences.jawata"
+            class="org.jawata.eclipse.preferences.MemoryPreferencePage"/>
+   </extension>
+   <!-- Stage 25k: a jawata book in Help Contents, written for Eclipse. -->
+   <extension point="org.eclipse.help.toc">
+      <toc file="help/toc.xml" primary="true"/>
    </extension>
    <!-- Spec D4, contract §6.1 path B: Run > Run for jawata starts one of the person's run configurations in Run mode with the debug
         agent, so the agent can attach while the person reproduces a problem. The entries are read when the menu opens. -->

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?NLS TYPE="org.eclipse.help.toc"?>
+<toc label="jawata" topic="help/index.html">
+   <topic label="The chat" href="help/chat.html"/>
+   <topic label="Seats and Workflow" href="help/seats.html"/>
+   <topic label="Memory and Reporting" href="help/memory.html"/>
+   <topic label="Preferences" href="help/preferences.html"/>
+</toc>

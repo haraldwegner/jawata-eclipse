@@ -18,6 +18,13 @@
          <description>Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.</description>
       </view>
    </extension>
+   <!-- Stage 25k: both views in the Java perspective's Show View list; closed until the person asks for them. -->
+   <extension point="org.eclipse.ui.perspectiveExtensions">
+      <perspectiveExtension targetID="org.eclipse.jdt.ui.JavaPerspective">
+         <viewShortcut id="org.jawata.eclipse.screens.memory"/>
+         <viewShortcut id="org.jawata.eclipse.screens.reporting"/>
+      </perspectiveExtension>
+   </extension>
    <!-- Stage 25j: the Seats and Workflow screens as pages of Preferences under jawata; a change waits for Apply, and Cancel takes it back. -->
    <extension point="org.eclipse.ui.preferencePages">
       <page id="org.jawata.eclipse.screens.seats"

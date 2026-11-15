@@ -5,18 +5,24 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.swt.widgets.Button;
+import org.eclipse.swt.widgets.Composite;
+import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
+import org.eclipse.swt.widgets.Label;
 import org.eclipse.swt.widgets.Shell;
 import org.eclipse.ui.PlatformUI;
 import org.jawata.eclipse.host.EclipseEngine;
 import org.jawata.eclipse.host.EngineStartup;
 import org.jawata.eclipse.preferences.JawataPreferencePage;
+import org.jawata.eclipse.preferences.SettingWords;
 import org.jawata.mcp.engine.SettingKey;
 import org.jawata.mcp.engine.SettingKeys;
 import org.jawata.spi.host.McpEndpoint;
@@ -25,7 +31,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Plan Stage 17, spec D5: "every setting is on Eclipse's preference pages", and a value typed there is what the engine reads. The
  * page is opened in the running workbench, as the preferences dialog opens it, and compared with the engine's own list of settings;
- * a value typed into it and saved reaches a tool answer a client can read.
+ * a value typed into it and saved reaches a tool answer a client can read. Stage 25k: each label is in words, never a dotted key, and a
+ * setting that is on or off is a checkbox.
  */
 public class JawataPreferencePageTest {
 
@@ -52,13 +59,33 @@ public class JawataPreferencePageTest {
         PlatformUI.getWorkbench().getDisplay().syncExec(work);
     }
 
+    /** Every label and checkbox text on the page, as the person reads them. */
+    private static List<String> wordsShown(Control control) {
+        List<String> words = new ArrayList<>();
+        if (control instanceof Label label && !label.getText().isBlank() && !label.getText().contains(" Default: ")) {
+            words.add(label.getText());
+        }
+        if (control instanceof Button button) {
+            words.add(button.getText());
+        }
+        if (control instanceof Composite composite) {
+            for (Control child : composite.getChildren()) {
+                words.addAll(wordsShown(child));
+            }
+        }
+        return words;
+    }
+
     @Test
     public void everySettingAPersonCanChangeIsOnThePageAndNoOtherIs() {
         Opened opened = open();
         try {
-            // the ones the launcher sets or that are experiments (his ruling of 2026-10-28), the three seat settings that have screens of their
-            // own (28h S18a, 28k Stage 25j) and the switch that seals the seats in the engine (28k Stage 25b), written here on their own
-            List<String> launcherOnes = List.of("jawata.dist.root", "jawata.workspace.root", "jawata.embed.symptoms", "jawata.seats.off",
+            // the ones the launcher sets or that are experiments (his ruling of 2026-10-28), the three seat settings and the six memory settings
+            // that have pages of their own (28h S18a, 28k Stages 25j and 25k), the switch that seals the seats in the engine (28k Stage 25b),
+            // and the three whose own words say they are not the person's here (28k Stage 25k), in the engine's order
+            List<String> launcherOnes = List.of("jawata.backups.depth", "jawata.backups.scheduled.depth", "jawata.stories.dir",
+                "jawata.transcript.enabled", "jawata.experience.store", "jawata.project.path", "jawata.memory.roots", "jawata.tools.dir",
+                "jawata.engine.notes.dir", "jawata.dist.root", "jawata.workspace.root", "jawata.embed.symptoms", "jawata.seats.off",
                 "jawata.seats.brains", "jawata.seats.workflow", "jawata.seats.sealed");
             List<String> registry = SettingKeys.all().stream().map(SettingKey::name).toList();
             assertTrue(registry.containsAll(launcherOnes), "the engine still has them, so their names here are right: " + registry);
@@ -68,9 +95,35 @@ public class JawataPreferencePageTest {
             List<String> offered = SettingKeys.all().stream().filter(k -> k.audience() == SettingKey.Audience.PERSON).map(SettingKey::name).toList();
             assertEquals(registry.stream().filter(k -> !launcherOnes.contains(k)).toList(), offered, "so the settings meant for the person are all but those");
             assertEquals(offered, opened.page().shownKeys(), "and the page shows exactly the settings meant for the person, in the engine's order");
-            assertTrue(offered.stream().allMatch(k -> opened.page().fieldFor(k) != null && !opened.page().fieldFor(k).isDisposed()),
+            assertTrue(offered.stream().allMatch(k -> opened.page().fieldFor(k) != null && !opened.page().fieldFor(k).control().isDisposed()),
                 "and each of them has a live field to type into, not only a name in a list");
             assertTrue(launcherOnes.stream().allMatch(k -> opened.page().fieldFor(k) == null), "and those have no field on this page");
+        } finally {
+            onUserInterface(opened.shell()::dispose);
+        }
+    }
+
+    /** Stage 25k (ux report section 5): the label is the words a person uses, with the dotted key in the mouseover, and on or off is a checkbox. */
+    @Test
+    public void noLabelIsADottedKeyAndEverySettingHasWords() {
+        Opened opened = open();
+        try {
+            List<SettingKey> offered = JawataPreferencePage.offeredToThePerson(SettingKeys.all());
+            assertTrue(offered.stream().allMatch(key -> SettingWords.wordsFor(key).isPresent()),
+                "every setting the page offers has words: " + offered.stream().filter(key -> SettingWords.wordsFor(key).isEmpty()).map(SettingKey::name).toList());
+            AtomicReference<List<String>> shown = new AtomicReference<>();
+            onUserInterface(() -> shown.set(wordsShown(opened.page().getControl())));
+            assertTrue(shown.get().stream().noneMatch(words -> words.startsWith("jawata.")), "no label is a dotted key: " + shown.get());
+            assertTrue(shown.get().contains("Seconds a health check waits for the workspace"), shown.get().toString());
+
+            AtomicReference<String> tip = new AtomicReference<>();
+            AtomicReference<Boolean> isBox = new AtomicReference<>();
+            onUserInterface(() -> {
+                tip.set(opened.page().fieldFor(SettingKeys.TIMEOUT_SECONDS.name()).control().getToolTipText());
+                isBox.set(opened.page().fieldFor(SettingKeys.ABSOLUTE_PATHS.name()).control() instanceof Button);
+            });
+            assertTrue(tip.get().endsWith("Setting: jawata.timeout.seconds."), "the key is in the mouseover: " + tip.get());
+            assertTrue(isBox.get(), "an on-or-off setting is a checkbox");
         } finally {
             onUserInterface(opened.shell()::dispose);
         }
@@ -146,12 +199,12 @@ public class JawataPreferencePageTest {
         Opened opened = open();
         try {
             AtomicReference<String> shown = new AtomicReference<>();
-            onUserInterface(() -> shown.set(opened.page().fieldFor(machine).getText()));
+            onUserInterface(() -> shown.set(opened.page().fieldFor(machine).stored()));
             assertEquals("/old/per/workspace", shown.get(), "a value an earlier version stored per workspace is still shown");
 
             onUserInterface(() -> {
-                opened.page().fieldFor(machine).setText("/shared/home");
-                opened.page().fieldFor(perWorkspace).setText("33");
+                opened.page().fieldFor(machine).show("/shared/home");
+                opened.page().fieldFor(perWorkspace).show("33");
                 opened.page().performOk();
             });
             assertEquals("/shared/home", installationNode.get(machine, null), "the machine-wide setting is stored for the installation");
@@ -229,7 +282,7 @@ public class JawataPreferencePageTest {
         Opened opened = open();
         try {
             AtomicReference<String> shown = new AtomicReference<>();
-            onUserInterface(() -> shown.set(opened.page().fieldFor(key).getToolTipText()));
+            onUserInterface(() -> shown.set(opened.page().fieldFor(key).control().getToolTipText()));
             assertTrue(shown.get().contains("-D" + key + "=77"),
                 "an empty field would otherwise read as the default while Eclipse was started with 77: " + shown.get());
         } finally {
@@ -264,8 +317,9 @@ public class JawataPreferencePageTest {
             assertNotEquals(45, before.path("timeoutSeconds").asInt(), "and the timeout is not 45 already: " + before);
 
             onUserInterface(() -> {
-                opened.page().fieldFor(key).setText("true");
-                opened.page().fieldFor(timeout).setText("45");
+                // ticking the checkbox, as a person does
+                opened.page().fieldFor(key).show("true");
+                opened.page().fieldFor(timeout).show("45");
                 opened.page().performOk();
             });
             assertEquals("true", InstanceScope.INSTANCE.getNode(PLUGIN).get(key, null), "the page stores the value as the plug-in's preference");
@@ -277,8 +331,8 @@ public class JawataPreferencePageTest {
             assertEquals(45, after.path("timeoutSeconds").asInt(), "and the timeout typed on the page: " + after);
         } finally {
             onUserInterface(() -> {
-                opened.page().fieldFor(key).setText("");
-                opened.page().fieldFor(SettingKeys.TIMEOUT_SECONDS.name()).setText("");
+                opened.page().fieldFor(key).show("");
+                opened.page().fieldFor(SettingKeys.TIMEOUT_SECONDS.name()).show("");
                 opened.page().performOk();
                 opened.shell().dispose();
             });

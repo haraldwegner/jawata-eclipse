@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><title>Seats and Workflow</title></head>
+<body>
+<h1>Seats and Workflow</h1>
+<p>A seat is a narrow role an agent takes: the architect reviews designs, the test-writer writes tests, the debugger diagnoses one bug. The
+seats come with the plug-in.</p>
+<h2>Seats</h2>
+<p>Window &gt; Preferences &gt; jawata &gt; Seats lists every seat by the name you use, such as <code>architect (/refactor)</code>, in four
+groups: the seats you talk to, the seats you type, the seats another seat hires, and the two steps of <code>/sprint</code>.</p>
+<ul>
+<li><b>On</b>: unticked, the seat's command is not offered in the chat and a hire of it is refused.</li>
+<li><b>Brain</b>: the agent program and model a hire of the seat starts. Only the programs found on this machine are offered, and only
+those a hire of that seat would start. Choosing one first runs a one-word test through it, and the choice is kept only if it answered.</li>
+<li><b>Reset to shipped</b>: takes back your changes to the seat.</li>
+</ul>
+<p>A program that is installed but not offered may be outside the program path Eclipse was started with; an Eclipse started from the
+desktop often lacks your own program folders. Start Eclipse from a terminal, or choose another brain.</p>
+<h2>Workflow</h2>
+<p>Window &gt; Preferences &gt; jawata &gt; Workflow shows who hires whom. A seat sits under the seat that hires it, and only that seat can
+hire it. Unlock the chart to drag a seat under another, click a role to change it, or right-click a seat to say where a task it could not
+do goes next. Back to default returns every seat to the default tree. A tree that breaks a rule is refused with the reason, and the default
+tree is used in its place.</p>
+<h2>When a change holds</h2>
+<p>Nothing changes until you press Apply, and Cancel takes every change back. A seat or brain holds from the next hire, the workflow from
+the next connection. Your changes are kept in the workspace's Eclipse preferences; no file is written.</p>
+</body>
+</html>
