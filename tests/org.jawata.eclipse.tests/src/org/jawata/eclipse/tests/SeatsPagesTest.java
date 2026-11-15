@@ -136,4 +136,11 @@ public class SeatsPagesTest {
         assertTrue(ScreenPageProbe.press(dialog.getShell(), "Apply"), "the page has an Apply button");
         assertEquals("", preferences.get("jawata.seats.workflow", ""), "a refused change is not held, so Apply writes no workflow");
     }
+
+    @Test
+    public void theWorkflowPageWidensTheDialogUntilTheChartIsShownWhole() throws Exception {
+        Browser page = open(WORKFLOW, "workflow", "developer");
+        int shown = UiThread.call(() -> page.getSize().x);
+        assertTrue(shown >= 791, "the chart needs 791 points across and the page shows " + shown);
+    }
 }

@@ -89,6 +89,24 @@ public final class ScreenPreferencePage extends PreferencePage implements IWorkb
     }
 
     /**
+     * Shown: the Workflow page widens the dialog until the chart fits, because Preferences opens at its own width and does not grow for the
+     * page it opens on, which left the chart in a scroller the person saw only part of (measured at C25c: 542 of 791 shown).
+     */
+    @Override
+    public void setVisible(boolean visible) {
+        super.setVisible(visible);
+        Control page = getControl();
+        if (visible && "workflow".equals(screen) && page != null && !page.isDisposed()) {
+            int missing = WORKFLOW_WIDTH - page.getSize().x;
+            if (missing > 0) {
+                Point size = getShell().getSize();
+                getShell().setSize(size.x + missing, size.y);
+                getShell().layout(true, true);
+            }
+        }
+    }
+
+    /**
      * OK and Apply: what the page held becomes the workspace's preferences, which the engine reads at the next hire. Each page writes only its
      * own settings, because OK applies every open page: the Seats page writes on and off and the brains, the Workflow page the workflow.
      */
