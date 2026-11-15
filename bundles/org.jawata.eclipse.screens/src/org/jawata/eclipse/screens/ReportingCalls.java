@@ -95,7 +95,13 @@ public final class ReportingCalls implements Screen {
         JsonNode store = tree(engine.apply("experience", STORE_CHECK));
         long millis = (System.nanoTime() - started) / 1_000_000;
         String health = !store.path("success").asBoolean() ? "unavailable" : millis > STORE_SLOW_MILLIS ? "slow" : "healthy";
-        status.putObject("store").put("health", health).put("millis", millis);
+        ObjectNode storeReading = status.putObject("store").put("health", health).put("millis", millis).put("slowAboveMillis", STORE_SLOW_MILLIS);
+        // why it needs a look, in words the person can act on: the engine's own when it did not answer
+        if ("unavailable".equals(health)) {
+            storeReading.put("why", store.path("error").path("message").asText("the knowledge store did not answer"));
+        } else if ("slow".equals(health)) {
+            storeReading.put("why", "a recall took " + millis + " ms");
+        }
         return status;
     }
 

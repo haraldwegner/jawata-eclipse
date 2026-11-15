@@ -200,13 +200,18 @@ public class ScreenCallsTest {
 
     @Test
     public void aStoreThatDoesNotAnswerIsSaid() throws Exception {
-        store = "{\"success\":false,\"error\":{\"code\":\"KNOWLEDGE_UNAVAILABLE\"}}";
-        assertEquals("unavailable", ask("fieldStatus", "{}").path("value").path("store").path("health").asText());
+        store = "{\"success\":false,\"error\":{\"code\":\"KNOWLEDGE_UNAVAILABLE\",\"message\":\"the store file is locked\"}}";
+        JsonNode reading = ask("fieldStatus", "{}").path("value").path("store");
+        assertEquals("unavailable", reading.path("health").asText());
+        assertEquals("the store file is locked", reading.path("why").asText(), "the engine's own words say why");
     }
 
     @Test
     public void aStoreSlowerThanARecallWaitsIsSlow() throws Exception {
         storeMillis = 1300;
-        assertEquals("slow", ask("fieldStatus", "{}").path("value").path("store").path("health").asText());
+        JsonNode reading = ask("fieldStatus", "{}").path("value").path("store");
+        assertEquals("slow", reading.path("health").asText());
+        assertTrue(reading.path("why").asText().startsWith("a recall took "), reading.toString());
+        assertEquals(1200, reading.path("slowAboveMillis").asInt(), "and above what it counts as slow");
     }
 }

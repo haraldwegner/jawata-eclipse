@@ -46,15 +46,13 @@ public final class EngineCalls {
     }
 
     /**
-     * Which knowledge store the engine's setting names: shared, workspace, memory or a folder, read from the settings of the engine
-     * running in this Eclipse. The settings answer as Preferences say now, so after the store is changed there and before Eclipse is
-     * restarted this names the store the engine will open, not the one it has open.
+     * Which knowledge store the engine running in this Eclipse opened: shared, workspace, memory or a folder, as the setting stood when it
+     * started. A change in Preferences takes effect at the next start and is not reported here before then.
      *
-     * @return the setting, or empty when no engine runs or nothing sets it
+     * @return the setting, or empty when no engine runs or nothing set one
      */
     public static Optional<String> storeSetting() {
-        return EngineStartup.running().flatMap(EclipseEngine::engine)
-            .flatMap(engine -> engine.host().settings().get(org.jawata.mcp.engine.SettingKeys.EXPERIENCE_STORE.name()));
+        return EngineStartup.running().flatMap(EclipseEngine::storeSetting);
     }
 
     private static String text(ToolResponse response) {

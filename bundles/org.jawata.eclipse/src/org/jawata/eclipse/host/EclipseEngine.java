@@ -52,6 +52,8 @@ public final class EclipseEngine implements AutoCloseable {
     private EngineNoteWriter note;
     private MemoryNotice memory;
     private org.jawata.eclipse.run.EclipseDebugTurn debugTurn;
+    /** The knowledge store setting as it stood when the engine opened its store; a change in Preferences takes effect at the next start. */
+    private String storeAtStart;
 
     /**
      * @param workspace the workspace Eclipse has open
@@ -92,6 +94,7 @@ public final class EclipseEngine implements AutoCloseable {
         }
         EclipseSettings settings = new EclipseSettings(InstanceScope.INSTANCE.getNode(PLUGIN_ID), ConfigurationScope.INSTANCE.getNode(PLUGIN_ID),
             defaults, System::getProperty);
+        storeAtStart = settings.get(org.jawata.mcp.engine.SettingKeys.EXPERIENCE_STORE.name()).orElse(null);
         EclipseDirectories directories = new EclipseDirectories(settings,
             () -> folders.folders().stream().filter(ProjectFolder::open).map(ProjectFolder::path).toList());
         model = new EclipseJdtService(workspace.getRoot(), OPERATION_TIMEOUT_SECONDS);
@@ -186,5 +189,15 @@ public final class EclipseEngine implements AutoCloseable {
     /** The engine, once {@link #start} has returned; empty before and after. */
     public synchronized Optional<JawataEngine> engine() {
         return Optional.ofNullable(engine);
+    }
+
+    /**
+     * Which knowledge store the running engine opened: the store setting as it stood when the engine started (shared, workspace, memory
+     * or a folder), so a change in Preferences since then is not reported as the store in use.
+     *
+     * @return the setting the engine started with; empty before it started, after it stopped, or when nothing set one
+     */
+    public synchronized Optional<String> storeSetting() {
+        return engine == null ? Optional.empty() : Optional.ofNullable(storeAtStart);
     }
 }
