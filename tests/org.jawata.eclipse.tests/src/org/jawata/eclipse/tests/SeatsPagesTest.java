@@ -150,7 +150,26 @@ public class SeatsPagesTest {
 
     @Test
     public void theWorkflowPageWidensTheDialogUntilTheChartIsShownWhole() throws Exception {
-        Browser page = open(WORKFLOW, "workflow", "developer");
+        // as a person gets there: Preferences sized for the page it opened on, then Workflow chosen in its tree (C25c measured this case)
+        dialog = UiThread.call(() -> PreferencesUtil.createPreferenceDialogOn(PlatformUI.getWorkbench().getWorkbenchWindows()[0].getShell(), SEATS,
+            new String[] {SEATS, WORKFLOW}, null));
+        Display.getDefault().asyncExec(dialog::open);
+        Shell shell = Await.found("the dialog to open", () -> UiThread.call(() -> dialog.getShell() != null && dialog.getShell().isVisible())
+            ? Optional.of(dialog.getShell()) : Optional.empty());
+        Await.found("the seats screen to show", () -> ScreenPageProbe.page(shell, "seats"));
+        UiThread.call(() -> {
+            // the test workbench's display opens the dialog wider than a person's Eclipse does; C25c measured 749 there, so start from that
+            shell.setSize(749, shell.getSize().y);
+            shell.layout(true, true);
+            for (Object node : dialog.getPreferenceManager().getElements(org.eclipse.jface.preference.PreferenceManager.PRE_ORDER)) {
+                if (WORKFLOW.equals(((org.eclipse.jface.preference.IPreferenceNode) node).getId())) {
+                    dialog.getTreeViewer().setSelection(new org.eclipse.jface.viewers.StructuredSelection(node), true);
+                }
+            }
+            return null;
+        });
+        Browser page = Await.found("the workflow screen to show", () -> ScreenPageProbe.page(shell, "workflow")
+            .filter(found -> ScreenPageProbe.text(found).contains("developer")));
         int shown = shownWidth(page);
         assertTrue(shown >= 791, "the chart needs 791 points across and the person sees " + shown + " of them");
     }
