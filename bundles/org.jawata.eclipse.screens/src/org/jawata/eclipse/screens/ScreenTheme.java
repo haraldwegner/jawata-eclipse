@@ -49,7 +49,7 @@ final class ScreenTheme {
         // the accent is the selection colour, the chat's accent too, so ticked boxes and focus follow the workbench's theme
         return JSON.createObjectNode().put("theme", dark ? "dark" : "light").put("background", hex(background)).put("foreground", hex(surface.getForeground()))
             .put("accent", hex(surface.getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION)))
-            .put("font", "'" + font.getName() + "', sans-serif").put("fontSize", font.getHeight() + "pt");
+            .put("font", "'" + font.getName().replace("'", "").replace("\"", "") + "', sans-serif").put("fontSize", font.getHeight() + "pt");
     }
 
     /** A colour as the chat writes it, so the chat and the screens read Eclipse's colours one way. */
