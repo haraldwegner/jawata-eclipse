@@ -63,6 +63,13 @@ public class MemoryPreferencePageTest {
             assertTrue(labels.get().stream().noneMatch(words -> words.startsWith("jawata.")), "no label is a dotted key: " + labels.get());
             assertTrue(storeTip.get().contains("A change takes effect when Eclipse restarts.") && storeTip.get().contains("Setting: jawata.experience.store."),
                 storeTip.get());
+            AtomicReference<Boolean> kept = new AtomicReference<>();
+            AtomicReference<String> stored = new AtomicReference<>();
+            onUserInterface(() -> {
+                kept.set(((org.eclipse.swt.widgets.Button) opened.page().fieldFor(SettingKeys.TRANSCRIPT_ENABLED.name()).control()).getSelection());
+                stored.set(org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode(PLUGIN).get(SettingKeys.TRANSCRIPT_ENABLED.name(), "(none)"));
+            });
+            assertTrue(kept.get(), "with nothing stored (" + stored.get() + ") the box shows the engine's default, on");
         } finally {
             onUserInterface(opened.shell()::dispose);
         }
@@ -90,6 +97,39 @@ public class MemoryPreferencePageTest {
         } finally {
             SIX.forEach(node::remove);
             node.flush();
+            onUserInterface(opened.shell()::dispose);
+        }
+    }
+
+    @Test
+    public void thePageIsRendered() throws Exception {
+        Opened opened = open();
+        java.nio.file.Path picture = java.nio.file.Path.of(System.getProperty("jawata.ux.dir", System.getProperty("java.io.tmpdir")), "memory-page.png");
+        java.nio.file.Files.createDirectories(picture.getParent());
+        try {
+            onUserInterface(() -> {
+                opened.shell().setLayout(new org.eclipse.swt.layout.FillLayout());
+                opened.shell().setSize(640, 480);
+                opened.shell().open();
+                opened.shell().layout(true, true);
+                while (opened.shell().getDisplay().readAndDispatch()) {
+                    // let the page paint before it is copied
+                }
+                org.eclipse.swt.graphics.Image image = new org.eclipse.swt.graphics.Image(opened.shell().getDisplay(), opened.shell().getBounds());
+                org.eclipse.swt.graphics.GC gc = new org.eclipse.swt.graphics.GC(opened.shell().getDisplay());
+                gc.copyArea(image, opened.shell().getBounds().x, opened.shell().getBounds().y);
+                gc.dispose();
+                org.eclipse.swt.graphics.ImageLoader loader = new org.eclipse.swt.graphics.ImageLoader();
+                loader.data = new org.eclipse.swt.graphics.ImageData[] {image.getImageData()};
+                loader.save(picture.toString(), org.eclipse.swt.SWT.IMAGE_PNG);
+                image.dispose();
+            });
+            assertTrue(java.nio.file.Files.size(picture) > 0, "a picture of the page was saved at " + picture);
+            System.out.println("jawata-ux picture " + picture);
+            onUserInterface(() -> System.out.println("jawata-ux discussion box ticked="
+                + ((org.eclipse.swt.widgets.Button) opened.page().fieldFor(SettingKeys.TRANSCRIPT_ENABLED.name()).control()).getSelection() + " stored="
+                + org.eclipse.core.runtime.preferences.InstanceScope.INSTANCE.getNode(PLUGIN).get(SettingKeys.TRANSCRIPT_ENABLED.name(), "(none)")));
+        } finally {
             onUserInterface(opened.shell()::dispose);
         }
     }
