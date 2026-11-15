@@ -242,6 +242,9 @@ public class EverythingIsFoundTest {
             });
             PreferenceDialog dialog = Await.found("Preferences to open at " + id, EverythingIsFoundTest::openPreferences);
             try {
+                String opened = UiThread.call(() -> ((org.eclipse.jface.preference.IPreferenceNode) ((org.eclipse.jface.viewers.IStructuredSelection) dialog
+                    .getTreeViewer().getSelection()).getFirstElement()).getId());
+                assertEquals(id, opened, "Preferences opened on the page it was asked for");
                 int[] wantsAndShown = UiThread.call(() -> {
                     Shell shell = dialog.getShell();
                     shell.setSize(749, shell.getSize().y);
