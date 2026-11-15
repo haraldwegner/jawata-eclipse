@@ -22,7 +22,6 @@ import org.eclipse.ui.PlatformUI;
 import org.jawata.eclipse.host.EclipseEngine;
 import org.jawata.eclipse.host.EngineStartup;
 import org.jawata.eclipse.preferences.JawataPreferencePage;
-import org.jawata.eclipse.preferences.SettingWords;
 import org.jawata.mcp.engine.SettingKey;
 import org.jawata.mcp.engine.SettingKeys;
 import org.jawata.spi.host.McpEndpoint;
@@ -109,8 +108,9 @@ public class JawataPreferencePageTest {
         Opened opened = open();
         try {
             List<SettingKey> offered = JawataPreferencePage.offeredToThePerson(SettingKeys.all());
-            assertTrue(offered.stream().allMatch(key -> SettingWords.wordsFor(key).isPresent()),
-                "every setting the page offers has words: " + offered.stream().filter(key -> SettingWords.wordsFor(key).isEmpty()).map(SettingKey::name).toList());
+            assertTrue(offered.stream().noneMatch(key -> SettingKeys.labelOf(key).equals(key.name())),
+                "every setting the page offers has the engine's words: " + offered.stream().filter(key -> SettingKeys.labelOf(key).equals(key.name()))
+                    .map(SettingKey::name).toList());
             AtomicReference<List<String>> shown = new AtomicReference<>();
             onUserInterface(() -> shown.set(wordsShown(opened.page().getControl())));
             assertTrue(shown.get().stream().noneMatch(words -> words.startsWith("jawata.")), "no label is a dotted key: " + shown.get());

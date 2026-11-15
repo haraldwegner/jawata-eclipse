@@ -81,28 +81,12 @@
             <command id="org.jawata.eclipse.chat.logo" commandId="org.jawata.eclipse.chat.openChat" icon="icons/jawata16.png" tooltip="Open the jawata chat" style="pulldown"/>
          </toolbar>
       </menuContribution>
-      <!-- Sprint 28k, Amendment 3, Stage 25k (ux report section 5): the logo's arrow reaches everything jawata adds; the click still opens the chat. -->
+      <!-- Sprint 28k, Amendment 3, Stage 25k (ux report section 5): the logo's arrow, with two places in it. Each bundle adds its own entries:
+           the screens bundle its views and pages after "screens", org.jawata.eclipse Preferences and Help after "settings", so this bundle
+           names none of theirs (ARCHITECTURE-28k: screens may know the chat, never the reverse). The click still opens the chat. -->
       <menuContribution locationURI="menu:org.jawata.eclipse.chat.logo">
-         <command commandId="org.eclipse.ui.views.showView" label="Memory"
-                  tooltip="What your agents have learned: load your memory files, back the store up, put a version back, accept or retire what it holds.">
-            <parameter name="org.eclipse.ui.views.showView.viewId" value="org.jawata.eclipse.screens.memory"/>
-         </command>
-         <command commandId="org.eclipse.ui.views.showView" label="Reporting"
-                  tooltip="Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.">
-            <parameter name="org.eclipse.ui.views.showView.viewId" value="org.jawata.eclipse.screens.reporting"/>
-         </command>
-         <command commandId="org.eclipse.ui.window.preferences" label="Seats..." tooltip="Which seats are on and which brain each one runs on.">
-            <parameter name="preferencePageId" value="org.jawata.eclipse.screens.seats"/>
-         </command>
-         <command commandId="org.eclipse.ui.window.preferences" label="Workflow..." tooltip="Who hires whom.">
-            <parameter name="preferencePageId" value="org.jawata.eclipse.screens.workflow"/>
-         </command>
-         <command commandId="org.eclipse.ui.window.preferences" label="Preferences..." tooltip="All of jawata's settings.">
-            <parameter name="preferencePageId" value="org.jawata.eclipse.preferences.jawata"/>
-         </command>
-         <command commandId="org.eclipse.ui.help.displayHelp" label="Help" tooltip="The jawata pages of Eclipse's Help.">
-            <parameter name="href" value="/org.jawata.eclipse/help/index.html"/>
-         </command>
+         <separator name="screens" visible="false"/>
+         <separator name="settings" visible="false"/>
       </menuContribution>
    </extension>
    <extension point="org.eclipse.ui.perspectiveExtensions">

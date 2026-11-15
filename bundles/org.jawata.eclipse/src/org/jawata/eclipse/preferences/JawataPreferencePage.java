@@ -25,7 +25,7 @@ import org.osgi.service.prefs.BackingStoreException;
  * Every setting the engine reads that a person can usefully change and that has no page of its own, on one of Eclipse's preference pages (plan
  * Stage 17, spec D5; Stage 25k for the words). The page is built from the engine's own list of settings, {@link SettingKeys#all()}, so a setting
  * the engine gains is on the page without anyone remembering to add it; the engine says who each is for ({@link #offeredToThePerson}). Each is
- * labelled in words ({@link SettingWords}) with its dotted key in the mouseover, and a setting that is on or off is a checkbox. A field left
+ * labelled in the engine's words ({@link SettingKeys#labelOf}) with its dotted key in the mouseover, and a setting that is on or off is a checkbox. A field left
  * empty is a setting that is not set, and the default shown with it applies; what is typed here is stored as the plug-in's Eclipse preference
  * of the same name, which is where the engine reads it. There is no key or password anywhere in it, because the connection inside Eclipse has
  * none.
@@ -52,9 +52,9 @@ public final class JawataPreferencePage extends PreferencePage implements IWorkb
         for (SettingKey key : offeredToThePerson(SettingKeys.all())) {
             String standing = defaults.get(key.name(), key.fallback());
             String explanation = explanationOf(key, standing, EclipseSettings.MACHINE_WIDE.contains(key.name()), System.getProperty(key.name()));
-            String words = SettingWords.wordsFor(key).orElse(key.name());
+            String words = SettingKeys.labelOf(key);
             SettingField field;
-            if (SettingWords.isSwitch(key)) {
+            if (SettingKeys.isOnOff(key)) {
                 field = SettingField.check(form, words, mouseoverOf(key, explanation), standing);
             } else {
                 Label name = new Label(form, SWT.NONE);

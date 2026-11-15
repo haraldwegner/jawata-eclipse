@@ -61,15 +61,35 @@ public final class EclipseSettings implements EngineSettings {
         this.machine = machine;
     }
 
+    /**
+     * What the person stored for a setting, read where it is kept: a machine-wide setting from the installation's node, falling back to a
+     * copy an earlier version stored per workspace; every other setting from the workspace's node. The one place this rule is written.
+     *
+     * @param key          the setting
+     * @param workspace    the plug-in's node for this workspace
+     * @param installation the plug-in's node in the installation's configuration scope
+     * @return the stored value, or null when the person stored none
+     */
+    public static String stored(String key, IEclipsePreferences workspace, IEclipsePreferences installation) {
+        String shared = MACHINE_WIDE.contains(key) ? installation.get(key, null) : null;
+        return shared != null ? shared : workspace.get(key, null);
+    }
+
+    /**
+     * Where a setting is written: the installation's node for a machine-wide setting, the workspace's node for every other.
+     *
+     * @param key          the setting
+     * @param workspace    the plug-in's node for this workspace
+     * @param installation the plug-in's node in the installation's configuration scope
+     * @return the node the setting belongs in
+     */
+    public static IEclipsePreferences home(String key, IEclipsePreferences workspace, IEclipsePreferences installation) {
+        return MACHINE_WIDE.contains(key) ? installation : workspace;
+    }
+
     @Override
     public Optional<String> get(String key) {
-        if (MACHINE_WIDE.contains(key)) {
-            String shared = machineWide.get(key, null);
-            if (shared != null) {
-                return Optional.of(shared);
-            }
-        }
-        String chosen = preferences.get(key, null);
+        String chosen = stored(key, preferences, machineWide);
         if (chosen != null) {
             return Optional.of(chosen);
         }

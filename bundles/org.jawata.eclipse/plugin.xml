@@ -28,6 +28,17 @@
       <page id="org.jawata.eclipse.preferences.memory" name="Memory" category="org.jawata.eclipse.preferences.jawata"
             class="org.jawata.eclipse.preferences.MemoryPreferencePage"/>
    </extension>
+   <!-- Stage 25k: this bundle's entries in the logo's arrow, in the place the chat bundle keeps for them. -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="menu:org.jawata.eclipse.chat.logo?after=settings">
+         <command commandId="org.eclipse.ui.window.preferences" label="Preferences..." tooltip="All of jawata's settings.">
+            <parameter name="preferencePageId" value="org.jawata.eclipse.preferences.jawata"/>
+         </command>
+         <command commandId="org.eclipse.ui.help.displayHelp" label="Help" tooltip="The jawata pages of Eclipse's Help.">
+            <parameter name="href" value="/org.jawata.eclipse/help/index.html"/>
+         </command>
+      </menuContribution>
+   </extension>
    <!-- Stage 25k: a jawata book in Help Contents, written for Eclipse. -->
    <extension point="org.eclipse.help.toc">
       <toc file="help/toc.xml" primary="true"/>

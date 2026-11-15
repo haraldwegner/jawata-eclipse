@@ -35,6 +35,13 @@ public final class MemoryPreferencePage extends PreferencePage implements IWorkb
     private static final String SHARED = "shared, one store for your whole user (default)";
     private static final String WORKSPACE = "workspace, one store per workspace";
 
+    /**
+     * The memory settings in the ux report's order. The set is the engine's ({@link SettingKey.Audience#MEMORY_SCREEN}); the order is this
+     * page's, and a test holds the two equal, so a memory setting the engine gains cannot be left off the page.
+     */
+    public static final List<SettingKey> ORDER = List.of(SettingKeys.MEMORY_ROOTS, SettingKeys.EXPERIENCE_STORE, SettingKeys.BACKUPS_DEPTH,
+        SettingKeys.BACKUPS_SCHEDULED_DEPTH, SettingKeys.STORIES_DIR, SettingKeys.TRANSCRIPT_ENABLED);
+
     private final Map<String, SettingField> fields = new LinkedHashMap<>();
 
     @Override
@@ -47,12 +54,18 @@ public final class MemoryPreferencePage extends PreferencePage implements IWorkb
     }
 
     private static String mouseover(SettingKey key, String more) {
-        return JawataPreferencePage.mouseoverOf(key, JawataPreferencePage.explanationOf(key, standing(key), false, System.getProperty(key.name())) + more);
+        return JawataPreferencePage.mouseoverOf(key, JawataPreferencePage.explanationOf(key, standing(key),
+            org.jawata.eclipse.host.EclipseSettings.MACHINE_WIDE.contains(key.name()), System.getProperty(key.name())) + more);
+    }
+
+    /** The engine's words for a setting; the store is just "Store" here, because this page's heading already says it is memory's. */
+    private static String words(SettingKey key) {
+        return key == SettingKeys.EXPERIENCE_STORE ? "Store" : SettingKeys.labelOf(key);
     }
 
     private static Label label(Composite form, SettingKey key, String tip) {
         Label name = new Label(form, SWT.NONE);
-        name.setText(SettingWords.wordsFor(key).orElse(key.name()));
+        name.setText(words(key));
         name.setToolTipText(tip);
         name.setLayoutData(new GridData(SWT.BEGINNING, SWT.TOP, false, false));
         return name;
@@ -71,7 +84,7 @@ public final class MemoryPreferencePage extends PreferencePage implements IWorkb
             fields.put(key.name(), SettingField.text(form, tip));
         }
         SettingKey transcript = SettingKeys.TRANSCRIPT_ENABLED;
-        fields.put(transcript.name(), SettingField.check(form, SettingWords.wordsFor(transcript).orElse(transcript.name()), mouseover(transcript, ""),
+        fields.put(transcript.name(), SettingField.check(form, words(transcript), mouseover(transcript, ""),
             standing(transcript)));
         fields.forEach((key, field) -> field.show(PluginSettings.read(key)));
         return form;

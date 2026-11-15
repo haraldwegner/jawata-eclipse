@@ -112,7 +112,11 @@ public final class ChatPreferencePage extends PreferencePage implements IWorkben
         if (!tooltip.isEmpty()) {
             label.setToolTipText(tooltip);
         }
-        label.setLayoutData(new GridData(SWT.FILL, SWT.CENTER, true, false, span, 1));
+        GridData data = new GridData(SWT.FILL, SWT.CENTER, true, false, span, 1);
+        // a wrapping label asks for its whole sentence in one line unless given a width to wrap at; Preferences opens 749 wide and does not
+        // grow for its page (measured at C25c), so without this the long sentences sit behind a sideways scroller and are cut off
+        data.widthHint = 480;
+        label.setLayoutData(data);
         return label;
     }
 

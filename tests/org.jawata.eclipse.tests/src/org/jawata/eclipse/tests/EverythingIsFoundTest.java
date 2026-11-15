@@ -34,23 +34,47 @@ import org.osgi.framework.Bundle;
  */
 public class EverythingIsFoundTest {
 
-    /** The entries of the logo's arrow, in order: label, command, and its one parameter. */
-    private record Entry(String label, String tooltip, String command, String parameter, String value) {
+    /** The entries of the logo's arrow, in order: label, command, its one parameter, and the bundle that contributes it. */
+    private record Entry(String label, String tooltip, String command, String parameter, String value, String bundle) {
+    }
+
+    /** The places the chat bundle keeps in the arrow, in the order they are shown. */
+    private static final List<String> PLACES = List.of("menu:org.jawata.eclipse.chat.logo?after=screens", "menu:org.jawata.eclipse.chat.logo?after=settings");
+
+    private static List<IConfigurationElement> contributions() {
+        return Arrays.asList(Platform.getExtensionRegistry().getConfigurationElementsFor("org.eclipse.ui.menus"));
     }
 
     private static List<Entry> logoEntries() {
         List<Entry> entries = new ArrayList<>();
-        for (IConfigurationElement contribution : Platform.getExtensionRegistry().getConfigurationElementsFor("org.eclipse.ui.menus")) {
-            if (!"menu:org.jawata.eclipse.chat.logo".equals(contribution.getAttribute("locationURI"))) {
-                continue;
-            }
-            for (IConfigurationElement command : contribution.getChildren("command")) {
-                IConfigurationElement parameter = command.getChildren("parameter")[0];
-                entries.add(new Entry(command.getAttribute("label"), command.getAttribute("tooltip"), command.getAttribute("commandId"),
-                    parameter.getAttribute("name"), parameter.getAttribute("value")));
+        for (String place : PLACES) {
+            for (IConfigurationElement contribution : contributions()) {
+                if (!place.equals(contribution.getAttribute("locationURI"))) {
+                    continue;
+                }
+                for (IConfigurationElement command : contribution.getChildren("command")) {
+                    IConfigurationElement parameter = command.getChildren("parameter")[0];
+                    entries.add(new Entry(command.getAttribute("label"), command.getAttribute("tooltip"), command.getAttribute("commandId"),
+                        parameter.getAttribute("name"), parameter.getAttribute("value"), contribution.getContributor().getName()));
+                }
             }
         }
         return entries;
+    }
+
+    /** The chat bundle's own contribution to the arrow holds the two places and no entry of another bundle's. */
+    @Test
+    public void theChatBundleKeepsThePlacesAndEachBundleAddsItsOwnEntries() {
+        List<IConfigurationElement> own = contributions().stream()
+            .filter(contribution -> "menu:org.jawata.eclipse.chat.logo".equals(contribution.getAttribute("locationURI"))).toList();
+        assertEquals(1, own.size(), "one contribution keeps the places");
+        assertEquals("org.jawata.eclipse.chat", own.get(0).getContributor().getName());
+        assertEquals(0, own.get(0).getChildren("command").length, "the chat bundle names no entry of the others");
+        assertEquals(List.of("screens", "settings"), Arrays.stream(own.get(0).getChildren("separator")).map(place -> place.getAttribute("name")).toList());
+        Map<String, String> owners = new LinkedHashMap<>();
+        logoEntries().forEach(entry -> owners.put(entry.label(), entry.bundle()));
+        assertEquals(Map.of("Memory", "org.jawata.eclipse.screens", "Reporting", "org.jawata.eclipse.screens", "Seats...", "org.jawata.eclipse.screens",
+            "Workflow...", "org.jawata.eclipse.screens", "Preferences...", "org.jawata.eclipse", "Help", "org.jawata.eclipse"), owners);
     }
 
     private static void run(Entry entry) throws Exception {
@@ -88,10 +112,12 @@ public class EverythingIsFoundTest {
                 return null;
             });
         }
-        // the three pages of Preferences
-        Map<String, String> pageClasses = new LinkedHashMap<>(Map.of("Seats...", "ScreenPreferencePage", "Workflow...", "ScreenPreferencePage",
-            "Preferences...", "JawataPreferencePage"));
+        // the three pages of Preferences, told apart by the id of the page Preferences opened on, not its class: Seats and Workflow share one.
+        // The page each label must open is written here, so an entry pointing at the wrong page cannot agree with itself.
+        Map<String, String> pageOfLabel = Map.of("Seats...", "org.jawata.eclipse.screens.seats", "Workflow...", "org.jawata.eclipse.screens.workflow",
+            "Preferences...", "org.jawata.eclipse.preferences.jawata");
         for (Entry pages : entries.subList(2, 5)) {
+            assertEquals(pageOfLabel.get(pages.label()), pages.value(), pages.label() + " names its own page");
             Display.getDefault().asyncExec(() -> {
                 try {
                     run(pages);
@@ -100,9 +126,10 @@ public class EverythingIsFoundTest {
                 }
             });
             PreferenceDialog dialog = Await.found(pages.label() + " to open Preferences", EverythingIsFoundTest::openPreferences);
-            String shown = UiThread.call(() -> dialog.getSelectedPage().getClass().getSimpleName());
+            String shown = UiThread.call(() -> ((org.eclipse.jface.preference.IPreferenceNode) ((org.eclipse.jface.viewers.IStructuredSelection) dialog
+                .getTreeViewer().getSelection()).getFirstElement()).getId());
             UiThread.call(dialog::close);
-            assertEquals(pageClasses.get(pages.label()), shown, pages.label() + " opens Preferences on its page (" + pages.value() + ")");
+            assertEquals(pages.value(), shown, pages.label() + " opens Preferences on its own page");
         }
         assertEquals("org.eclipse.ui.help.displayHelp", entries.get(5).command(), "Help opens Eclipse's Help");
         assertEquals("/org.jawata.eclipse/help/index.html", entries.get(5).value(), "at the jawata book");
@@ -120,6 +147,10 @@ public class EverythingIsFoundTest {
             return Arrays.stream(window.getMenuBar().getItems()).map(item -> item.getText().replace("&", "")).toList();
         });
         assertTrue(words.stream().noneMatch(word -> word.toLowerCase(java.util.Locale.ROOT).contains("jawata")), "the menu bar is Eclipse's own: " + words);
+        // and no jawata bundle adds a menu of its own to the bar, whatever it is called
+        List<String> ownMenus = contributions().stream().filter(contribution -> contribution.getContributor().getName().startsWith("org.jawata"))
+            .map(contribution -> contribution.getAttribute("locationURI")).filter(location -> location.startsWith("menu:org.eclipse.ui.main.menu")).toList();
+        assertEquals(List.of(), ownMenus, "no jawata contribution to the menu bar itself");
     }
 
     /**
@@ -156,7 +187,7 @@ public class EverythingIsFoundTest {
     }
 
     @Test
-    public void theChatPageIsCalledChatAndSaysWhatAnEmptyAgentDoes() {
+    public void theChatPageIsCalledChatAndSaysWhatAnEmptyAgentDoes() throws Exception {
         IConfigurationElement chat = Arrays.stream(Platform.getExtensionRegistry().getConfigurationElementsFor("org.eclipse.ui.preferencePages"))
             .filter(page -> "org.jawata.eclipse.chat.preferences".equals(page.getAttribute("id"))).findFirst().orElseThrow();
         assertEquals("Chat", chat.getAttribute("name"));
@@ -171,6 +202,36 @@ public class EverythingIsFoundTest {
             return all.toString();
         });
         assertTrue(words.contains("Leave it empty to talk to jawata's own agent; its brain is set on the Seats page, under main."), words);
+        // and a picture of the page as Preferences shows it, for the ux look
+        Entry chatPage = new Entry("Chat", "", "org.eclipse.ui.window.preferences", "preferencePageId", "org.jawata.eclipse.chat.preferences", "");
+        Display.getDefault().asyncExec(() -> {
+            try {
+                run(chatPage);
+            } catch (Exception failed) {
+                throw new IllegalStateException(failed);
+            }
+        });
+        PreferenceDialog dialog = Await.found("Preferences to open at the Chat page", EverythingIsFoundTest::openPreferences);
+        try {
+            // Preferences opens 749 wide on a person's Eclipse and does not grow for its page (C25c): the page must ask for no more than it gets
+            int[] wantsAndShown = UiThread.call(() -> {
+                Shell shell = dialog.getShell();
+                shell.setSize(749, shell.getSize().y);
+                shell.layout(true, true);
+                org.eclipse.swt.widgets.Control page = dialog.getSelectedPage() instanceof org.eclipse.jface.preference.IPreferencePage selected
+                    ? selected.getControl() : null;
+                int shown = page.getSize().x;
+                for (org.eclipse.swt.widgets.Composite above = page.getParent(); above != null; above = above instanceof Shell ? null : above.getParent()) {
+                    shown = Math.min(shown, above.getClientArea().width);
+                }
+                return new int[] {page.computeSize(org.eclipse.swt.SWT.DEFAULT, org.eclipse.swt.SWT.DEFAULT).x, shown};
+            });
+            assertTrue(wantsAndShown[0] <= wantsAndShown[1], "the Chat page asks for " + wantsAndShown[0] + " points across and the person sees "
+                + wantsAndShown[1]);
+            UxPicture.picture("chat-page.png");
+        } finally {
+            UiThread.call(dialog::close);
+        }
     }
 
     private static void collect(org.eclipse.swt.widgets.Control control, StringBuilder all) {

@@ -9,8 +9,9 @@ import org.jawata.eclipse.host.EclipseSettings;
 import org.osgi.service.prefs.BackingStoreException;
 
 /**
- * Where jawata's preference pages read and store the engine's settings (Sprint 28k, Amendment 3, Stage 25k): a machine-wide setting once for
- * the Eclipse installation, every other one per workspace, both as the plug-in's Eclipse preferences, which is where the engine reads them.
+ * Where jawata's preference pages read and store the engine's settings (Sprint 28k, Amendment 3, Stage 25k): the plug-in's Eclipse preferences
+ * of this workspace and of this installation, with {@link EclipseSettings#stored} and {@link EclipseSettings#home} deciding which holds a
+ * setting, the same rule the engine reads them by.
  */
 final class PluginSettings {
 
@@ -26,10 +27,8 @@ final class PluginSettings {
      * @return the value
      */
     static String read(String key) {
-        IEclipsePreferences chosen = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
-        // a machine-wide value is read from the installation's node; one stored per workspace before that is still shown until it is saved again
-        return EclipseSettings.MACHINE_WIDE.contains(key) ? ConfigurationScope.INSTANCE.getNode(PLUGIN_ID).get(key, chosen.get(key, ""))
-            : chosen.get(key, "");
+        String stored = EclipseSettings.stored(key, InstanceScope.INSTANCE.getNode(PLUGIN_ID), ConfigurationScope.INSTANCE.getNode(PLUGIN_ID));
+        return stored == null ? "" : stored;
     }
 
     /**
@@ -39,13 +38,13 @@ final class PluginSettings {
      * @throws BackingStoreException when Eclipse cannot save them
      */
     static void write(Map<String, String> values) throws BackingStoreException {
-        IEclipsePreferences chosen = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
-        IEclipsePreferences shared = ConfigurationScope.INSTANCE.getNode(PLUGIN_ID);
+        IEclipsePreferences workspace = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
+        IEclipsePreferences installation = ConfigurationScope.INSTANCE.getNode(PLUGIN_ID);
         values.forEach((key, value) -> {
-            IEclipsePreferences home = EclipseSettings.MACHINE_WIDE.contains(key) ? shared : chosen;
-            if (home != chosen) {
+            IEclipsePreferences home = EclipseSettings.home(key, workspace, installation);
+            if (home != workspace) {
                 // a machine-wide value lives in one place only: a copy stored per workspace by an earlier version is dropped
-                chosen.remove(key);
+                workspace.remove(key);
             }
             if (value.isEmpty()) {
                 home.remove(key);
@@ -53,7 +52,7 @@ final class PluginSettings {
                 home.put(key, value);
             }
         });
-        chosen.flush();
-        shared.flush();
+        workspace.flush();
+        installation.flush();
     }
 }

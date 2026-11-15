@@ -18,6 +18,25 @@
          <description>Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.</description>
       </view>
    </extension>
+   <!-- Stage 25k: this bundle's entries in the logo's arrow, in the place the chat bundle keeps for them. -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="menu:org.jawata.eclipse.chat.logo?after=screens">
+         <command commandId="org.eclipse.ui.views.showView" label="Memory"
+                  tooltip="What your agents have learned: load your memory files, back the store up, put a version back, accept or retire what it holds.">
+            <parameter name="org.eclipse.ui.views.showView.viewId" value="org.jawata.eclipse.screens.memory"/>
+         </command>
+         <command commandId="org.eclipse.ui.views.showView" label="Reporting"
+                  tooltip="Whether anything needs a look, and the failures jawata recorded on this machine. Type /report in the chat to file one.">
+            <parameter name="org.eclipse.ui.views.showView.viewId" value="org.jawata.eclipse.screens.reporting"/>
+         </command>
+         <command commandId="org.eclipse.ui.window.preferences" label="Seats..." tooltip="Which seats are on and which brain each one runs on.">
+            <parameter name="preferencePageId" value="org.jawata.eclipse.screens.seats"/>
+         </command>
+         <command commandId="org.eclipse.ui.window.preferences" label="Workflow..." tooltip="Who hires whom.">
+            <parameter name="preferencePageId" value="org.jawata.eclipse.screens.workflow"/>
+         </command>
+      </menuContribution>
+   </extension>
    <!-- Stage 25k: both views in the Java perspective's Show View list; closed until the person asks for them. -->
    <extension point="org.eclipse.ui.perspectiveExtensions">
       <perspectiveExtension targetID="org.eclipse.jdt.ui.JavaPerspective">
