@@ -188,10 +188,22 @@ public class JawataAgentInChatTest {
             return seen;
         }
 
+        /**
+         * Ends the agent the way an editor that closes does (28h D57 (f)): its input is closed, so the bridge ends the chat and the engine
+         * ends the chat's brain at once. Stopped without that, the engine learns of it only at its next keepalive, and a Cursor brain outlived
+         * every test that ended this way (14 found running a day later, 2026-11-16).
+         */
         @Override
         public void close() throws InterruptedException {
-            process.destroy();
-            process.waitFor(10, TimeUnit.SECONDS);
+            try {
+                process.getOutputStream().close();
+            } catch (IOException alreadyGone) {
+                // the agent has gone already
+            }
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroy();
+                process.waitFor(10, TimeUnit.SECONDS);
+            }
         }
     }
 
