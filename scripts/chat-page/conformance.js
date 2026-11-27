@@ -149,7 +149,7 @@ window.loadSession = async (spec) => {
   chat.controller.attach(port);
   try {
     await chat.sessions.listSessions('agent');
-    await chat.sessions.loadSession('agent', spec.sessionId);
+    await port.deliver({ type: 'openSession', sessionId: spec.sessionId }); // opened through the page's intent, as chat-core's own player does, so the opening is told too
     for (let i = 0; i < 100 && !port.toView.some((message) => message.type === 'loadSessionEnd'); i++) {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
