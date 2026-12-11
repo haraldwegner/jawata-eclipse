@@ -267,7 +267,7 @@ public class JawataAgentInChatTest {
     }
 
     @Test
-    public void r11TheAutonomySwitchIsSetAndEchoedAsTheRecordingShowsIt() throws Exception {
+    public void r11TheTeamSingleSwitchIsSetAndEchoedAsTheRecordingShowsIt() throws Exception {
         // R11 was recorded after the chat commit chat.ref names; a checkout that has not got it cannot play it, and says so
         Assumptions.assumeTrue(Files.isRegularFile(ChatCheckout.session("R11")), "the chat checkout has no R11 (chat.ref predates it): " + ChatCheckout.session("R11"));
         Await.found("the engine's listener", () -> EngineStartup.running().flatMap(engine -> engine.endpoint().reached()));
@@ -284,16 +284,16 @@ public class JawataAgentInChatTest {
                 JsonNode recordedOption = null;
                 for (JsonNode answer : recordedAnswers) {
                     if (answer.has("id") && answer.get("id").equals(sent.get("id")) && answer.has("result")) {
-                        recordedOption = option(answer, "autonomy");
+                        recordedOption = option(answer, "mode");
                     }
                 }
-                JsonNode live = option(answers.get(sent.get("id").asText()), "autonomy");
+                JsonNode live = option(answers.get(sent.get("id").asText()), "mode");
                 assertEquals(wanted, recordedOption.path("currentValue").asText(), "the recording echoes the switch it was given");
                 assertEquals(wanted, live.path("currentValue").asText(), "and so does jawata's agent: " + answers.get(sent.get("id").asText()));
                 assertEquals(values(recordedOption), values(live), "the same two values are offered");
                 checked++;
             }
-            assertEquals(2, checked, "the recording sets the switch on and off");
+            assertEquals(2, checked, "the recording sets the mode to team and then to single");
         } finally {
             Files.deleteIfExists(folder);
         }

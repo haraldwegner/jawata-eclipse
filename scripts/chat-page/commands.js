@@ -1,3 +1,5 @@
+import { MODE_OPTION, modeOf } from '@jawata/chat-core/view';
+
 // What the person starts from outside the page (plan Stage 21, step 21.7; ledger 28i-C56-3): every chat command a harness needs, by name,
 // with its arguments. Java sends {kind:'command', name, args} when an Eclipse command runs; this table is what the page does about it. The
 // VS Code extension's table (packages/vscode/src/commands.ts) is the model: what the person starts on the conversation is the chat's own
@@ -30,15 +32,16 @@ export function chatCommands(chat, fail = () => {}) {
     setModel: (args) => controller.handle({ type: 'setModel', modelId: args.modelId }),
     attachFile: (args) => { controller.attachFile(args.path); },
     /**
-     * The autocontinue button's intent (28i CR1): the grant is one plain ACP select option `autonomy` with the values `off` and `on`, so the
-     * command sets that option, as the button does. Given 'on' or 'off' it sets that; given nothing it asks for the opposite of what the
-     * agent last reported. It is the agent that says whether the grant is armed: this only asks. (chat.ref's chat-core has no exported
-     * constant for the id yet, so it is written out here.)
+     * The Team / Single switch's intent (28i): the engine's mode option, read as chat-core's modeOf reads it (id `mode`, type select, the
+     * values team then single). Given 'team' or 'single' it sets that; given nothing, or any other text, it asks for the other value than
+     * the agent last reported. A session with no engine mode option sends nothing and the command returns without error. It is the
+     * agent that says whether the switch took: this only asks.
      */
-    setAutonomy: (args) => {
-      const reported = controller.snapshot().session?.configOptions?.find((option) => option.id === 'autonomy');
-      const value = args.value === 'on' || args.value === 'off' ? args.value : reported?.currentValue === 'on' ? 'off' : 'on';
-      return controller.handle({ type: 'setConfigOption', configId: 'autonomy', value });
+    setTeamSingle: async (args) => {
+      const mode = modeOf(controller.snapshot().session);
+      if (!mode) { return undefined; }
+      const value = args.value === 'team' || args.value === 'single' ? args.value : mode.team ? 'single' : 'team';
+      return controller.handle({ type: 'setConfigOption', configId: MODE_OPTION, value });
     },
   };
 }
