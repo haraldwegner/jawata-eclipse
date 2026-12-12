@@ -6,6 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 import org.eclipse.core.runtime.preferences.ConfigurationScope;
@@ -64,6 +66,12 @@ public class ChatPanelOpsTest {
 
     private static ChatPanelView viewFor(String role) {
         ChatPanelView view = new ChatPanelView();
+        view.setInitializationData(null, null, role);
+        return view;
+    }
+
+    private static ChatPanelView viewFor(String role, RecordingDialogs dialogs) {
+        ChatPanelView view = new ChatPanelView(dialogs);
         view.setInitializationData(null, null, role);
         return view;
     }
@@ -220,5 +228,42 @@ public class ChatPanelOpsTest {
         assertNull(handle(view, op("openPath", "path", folder.toAbsolutePath().toString())));
         barrier();
         assertEquals(before, editorsOpen());
+    }
+
+    @Test
+    void projectChoosesAFileAndAnswersItsPath() throws Exception {
+        RecordingDialogs dialogs = new RecordingDialogs();
+        dialogs.chooseAnswer = Optional.of("/tmp/audit.md");
+        ChatPanelView view = viewFor("project", dialogs);
+        String answer = (String) handle(view, op("chooseFile", "title", "Add audit from file"));
+        assertEquals("/tmp/audit.md", JSON.readTree(answer).path("path").asText());
+        assertEquals(List.of("chooseFile: Add audit from file"), dialogs.asked);
+    }
+
+    @Test
+    void projectAnsweredCancelAnswersNullAndIsAskedOnce() throws Exception {
+        RecordingDialogs dialogs = new RecordingDialogs();
+        dialogs.chooseAnswer = Optional.empty();
+        ChatPanelView view = viewFor("project", dialogs);
+        assertNull(handle(view, op("chooseFile", "title", "Add audit from file")));
+        assertEquals(List.of("chooseFile: Add audit from file"), dialogs.asked);
+    }
+
+    @Test
+    void agentsAsksNoFileEvenWhenAPathWouldBeChosen() throws Exception {
+        RecordingDialogs dialogs = new RecordingDialogs();
+        dialogs.chooseAnswer = Optional.of("/tmp/audit.md");
+        ChatPanelView view = viewFor("agents", dialogs);
+        assertNull(handle(view, op("chooseFile", "title", "Add audit from file")));
+        assertEquals(List.of(), dialogs.asked);
+    }
+
+    @Test
+    void projectWithoutATitleAsksNothing() throws Exception {
+        RecordingDialogs dialogs = new RecordingDialogs();
+        dialogs.chooseAnswer = Optional.of("/tmp/audit.md");
+        ChatPanelView view = viewFor("project", dialogs);
+        assertNull(handle(view, op("chooseFile")));
+        assertEquals(List.of(), dialogs.asked);
     }
 }

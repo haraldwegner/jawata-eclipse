@@ -8,7 +8,8 @@ import java.util.function.Consumer;
  * Everything the chat asks of the person, and every notice it gives (plan Stage 21, step 21.9; ledger 28i-C13-10). The chat's core
  * runs in the page and cannot show a dialog, so each of these crosses the bridge; a question is answered LATER through the callback,
  * never inside the page's call, because a modal dialog opened inside a page callback would hold the page's script while the dialog
- * ran. Production shows Eclipse's own dialogs ({@link WorkbenchDialogs}); a test records.
+ * ran. Production shows Eclipse's own dialogs ({@link WorkbenchDialogs}); a test records. The one exception is {@link #chooseFile},
+ * which is synchronous: the page needs its answer at once, so it blocks until the chooser closes.
  */
 public interface ChatDialogs {
 
@@ -69,4 +70,14 @@ public interface ChatDialogs {
      * @param message what went wrong
      */
     void error(String message);
+
+    /**
+     * Asks the person to pick one existing file in a native file chooser. Called on the user interface thread; it blocks until the
+     * chooser closes, because the page's call needs its answer at once. This is the one exception to the rule that a question is
+     * answered later through a callback.
+     *
+     * @param title the title of the file chooser
+     * @return the path of the file chosen, or empty when the person cancelled
+     */
+    Optional<String> chooseFile(String title);
 }

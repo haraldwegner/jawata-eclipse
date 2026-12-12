@@ -112,6 +112,13 @@ public final class WorkbenchDialogs implements ChatDialogs {
     }
 
     @Override
+    public Optional<String> chooseFile(String title) {
+        org.eclipse.swt.widgets.FileDialog chooser = new org.eclipse.swt.widgets.FileDialog(shell.get(), org.eclipse.swt.SWT.OPEN);
+        chooser.setText(title);
+        return Optional.ofNullable(chooser.open());
+    }
+
+    @Override
     public void error(String message) {
         String plugin = FrameworkUtil.getBundle(WorkbenchDialogs.class).getSymbolicName();
         StatusManager.getManager().handle(new Status(IStatus.ERROR, plugin, message), StatusManager.SHOW | StatusManager.LOG);

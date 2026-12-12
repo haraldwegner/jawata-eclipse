@@ -14,6 +14,8 @@ final class RecordingDialogs implements ChatDialogs {
     final List<String> asked = new CopyOnWriteArrayList<>();
     /** The answer to every question that is answered yes or no. */
     volatile boolean yes = true;
+    /** The answer to every file chooser: the path picked, or empty for a cancel. */
+    volatile Optional<String> chooseAnswer = Optional.empty();
 
     @Override
     public void confirm(String question, String yesLabel, Consumer<Boolean> answer) {
@@ -51,5 +53,11 @@ final class RecordingDialogs implements ChatDialogs {
     @Override
     public void error(String message) {
         asked.add("error: " + message);
+    }
+
+    @Override
+    public Optional<String> chooseFile(String title) {
+        asked.add("chooseFile: " + title);
+        return chooseAnswer;
     }
 }

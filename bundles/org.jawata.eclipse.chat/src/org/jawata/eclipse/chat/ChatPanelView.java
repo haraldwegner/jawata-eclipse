@@ -39,8 +39,22 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
     private static final String CHOOSE_PLANS_FOLDER = "org.jawata.eclipse.choosePlansFolder";
 
     private final ObjectMapper json = new ObjectMapper();
+    private ChatDialogs dialogs;
     private String role = "agents";
     private ChatPage page;
+
+    /** The view the workbench creates: its questions go to Eclipse's own dialogs, on this view's shell and status line. */
+    public ChatPanelView() {
+        dialogs = new WorkbenchDialogs(() -> getSite().getShell(),
+                message -> getViewSite().getActionBars().getStatusLineManager().setMessage(message));
+    }
+
+    /**
+     * @param dialogs the chat's questions to the person
+     */
+    public ChatPanelView(ChatDialogs dialogs) {
+        this.dialogs = dialogs;
+    }
 
     @Override
     public void setInitializationData(IConfigurationElement config, String propertyName, Object data) {
@@ -71,6 +85,8 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
                 case "choosePlansFolder":
                     chooseThePlansFolder(op.path("folder"));
                     return null;
+                case "chooseFile":
+                    return chooseAFile(op.path("title"));
                 case "openPath":
                     openThePath(op.path("path"));
                     return null;
@@ -113,6 +129,18 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
         } catch (CommandException refused) {
             // the command's own refusal is shown by the command
         }
+    }
+
+    /**
+     * Asks the person to pick an existing file and answers its path as JSON text, {"path": ...}, for the project role only. Answers
+     * null when the title is missing or not text (nothing is opened) or when the person cancelled.
+     */
+    private String chooseAFile(JsonNode title) throws IOException {
+        if (!"project".equals(role) || !title.isTextual()) {
+            return null;
+        }
+        var chosen = dialogs.chooseFile(title.asText());
+        return chosen.isPresent() ? json.writeValueAsString(Map.of("path", chosen.get())) : null;
     }
 
     /** Opens an existing regular file in an editor, for the project role only; anything else opens nothing. */
