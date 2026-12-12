@@ -15,6 +15,11 @@
             class="org.jawata.eclipse.chat.ChatPanelView:agents" icon="icons/jawata16.png" allowMultiple="false">
          <description>Who is working in this conversation: the principal and the agents it hired.</description>
       </view>
+      <!-- Sprint 28k, Stage 25p, S2: the Jawata Project Manager, the chat's page in a third role. -->
+      <view id="org.jawata.eclipse.chat.project" name="Jawata Project Manager" category="org.jawata.eclipse.views"
+            class="org.jawata.eclipse.chat.ChatPanelView:project" icon="icons/jawata16.png" allowMultiple="false">
+         <description>The sprints of this workspace with their stages and plans, and where each one stands.</description>
+      </view>
       <view id="org.jawata.eclipse.chat.btw" name="btw" category="org.jawata.eclipse.views"
             class="org.jawata.eclipse.chat.ChatPanelView:side" icon="icons/jawata16.png" allowMultiple="false">
          <description>A side discussion with its own agent. The main conversation goes on and is not told.</description>
@@ -93,8 +98,10 @@
       <perspectiveExtension targetID="org.eclipse.jdt.ui.JavaPerspective">
          <view id="org.jawata.eclipse.chat.agents" relative="org.eclipse.ui.views.ContentOutline" relationship="bottom" ratio="0.4" visible="true"/>
          <view id="org.jawata.eclipse.chat.btw" relative="org.jawata.eclipse.chat.agents" relationship="stack" visible="false"/>
+         <view id="org.jawata.eclipse.chat.project" relative="org.jawata.eclipse.chat.agents" relationship="stack" visible="false"/>
          <viewShortcut id="org.jawata.eclipse.chat.agents"/>
          <viewShortcut id="org.jawata.eclipse.chat.btw"/>
+         <viewShortcut id="org.jawata.eclipse.chat.project"/>
       </perspectiveExtension>
    </extension>
 </plugin>
