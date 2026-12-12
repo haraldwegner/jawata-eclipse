@@ -70,6 +70,17 @@
                   tooltip="Reads the folders a .code-workspace file names and opens Smart Import for each"/>
       </menuContribution>
    </extension>
+   <!-- Sprint 28k, Stage 25o (plans folder part): the command that chooses the plans folder of this workspace. It is kept in this workspace's plug-in preferences and takes effect when Eclipse is restarted. It has no menu entry; it is run by its id. -->
+   <extension point="org.eclipse.ui.commands">
+      <command id="org.jawata.eclipse.choosePlansFolder"
+               name="Choose plans folder…"
+               description="Chooses the folder where this workspace keeps its plans. It takes effect when Eclipse is restarted.">
+         <commandParameter id="org.jawata.eclipse.choosePlansFolder.folder" name="Folder" optional="true"/>
+      </command>
+   </extension>
+   <extension point="org.eclipse.ui.handlers">
+      <handler commandId="org.jawata.eclipse.choosePlansFolder" class="org.jawata.eclipse.preferences.ChoosePlansFolderHandler"/>
+   </extension>
    <extension point="org.eclipse.core.runtime.preferences">
       <initializer class="org.jawata.eclipse.host.EnginePreferenceInitializer"/>
    </extension>
