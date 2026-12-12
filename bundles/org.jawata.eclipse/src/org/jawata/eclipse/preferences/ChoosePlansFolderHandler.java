@@ -30,6 +30,64 @@ public final class ChoosePlansFolderHandler extends AbstractHandler {
 
     private static final String TITLE = "Choose plans folder";
 
+    /** The three dialogs the dialog branch shows, so the branch can be tested without a display. */
+    public interface Dialogs {
+
+        /** @return the folder the person picked, or empty when the dialog was cancelled */
+        Optional<String> pick(String title, Optional<String> startAt);
+
+        void showError(String title, String text);
+
+        void showInformation(String title, String text);
+    }
+
+    /**
+     * The dialog branch of {@link #execute}: picks a folder, stores it and shows the outcome.
+     *
+     * @return null
+     */
+    public Object chooseWith(PlansFolderSetting setting, Dialogs dialogs) {
+        Optional<String> picked = dialogs.pick(TITLE, setting.current());
+        if (!picked.isPresent()) {
+            return null;
+        }
+        Optional<String> refusal = setting.choose(picked.get());
+        if (refusal.isPresent()) {
+            dialogs.showError(TITLE, refusal.get());
+            return null;
+        }
+        dialogs.showInformation(TITLE, PlansFolderSetting.confirmation(setting.current().orElse(picked.get())));
+        return null;
+    }
+
+    /** The {@link Dialogs} of the workbench: a directory dialog and message boxes over the given shell. */
+    private static final class ShellDialogs implements Dialogs {
+
+        private final Shell shell;
+
+        ShellDialogs(Shell shell) {
+            this.shell = shell;
+        }
+
+        @Override
+        public Optional<String> pick(String title, Optional<String> startAt) {
+            DirectoryDialog chooser = new DirectoryDialog(shell);
+            chooser.setText(title);
+            startAt.ifPresent(chooser::setFilterPath);
+            return Optional.ofNullable(chooser.open());
+        }
+
+        @Override
+        public void showError(String title, String text) {
+            MessageDialog.openError(shell, title, text);
+        }
+
+        @Override
+        public void showInformation(String title, String text) {
+            MessageDialog.openInformation(shell, title, text);
+        }
+    }
+
     @Override
     public Object execute(ExecutionEvent event) throws ExecutionException {
         IEclipsePreferences instance = InstanceScope.INSTANCE.getNode(EclipseEngine.PLUGIN_ID);
@@ -44,20 +102,6 @@ public final class ChoosePlansFolderHandler extends AbstractHandler {
             return PlansFolderSetting.confirmation(setting.current().orElse(named));
         }
         IWorkbenchWindow window = HandlerUtil.getActiveWorkbenchWindowChecked(event);
-        Shell shell = window.getShell();
-        DirectoryDialog chooser = new DirectoryDialog(shell);
-        chooser.setText(TITLE);
-        setting.current().ifPresent(chooser::setFilterPath);
-        String picked = chooser.open();
-        if (picked == null) {
-            return null;
-        }
-        Optional<String> refusal = setting.choose(picked);
-        if (refusal.isPresent()) {
-            MessageDialog.openError(shell, TITLE, refusal.get());
-            return null;
-        }
-        MessageDialog.openInformation(shell, TITLE, PlansFolderSetting.confirmation(setting.current().orElse(picked)));
-        return null;
+        return chooseWith(setting, new ShellDialogs(window.getShell()));
     }
 }
