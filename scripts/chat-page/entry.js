@@ -8,8 +8,10 @@
 //   window.jawataHostDeliver(text)             defined here; Java calls it with each event for the page
 // The chat starts when the first exists: at once if it is there when this script runs, else when Java says `jawata-host-ready`
 // (the page's load completed).
-// THE PAGE'S HANDLE (window.jawataChatPage): { contract, chat, link }, for a test or a command to drive intents through `link.deliver`
-// and to watch what the core tells the view through `link.page.onMessage`.
+// THE PAGE'S HANDLE (window.jawataChatPage), for a test or a command to drive intents through `link.deliver` and to watch what the core
+// tells the view through `link.page.onMessage`: on the core's page (no role, hidden, one for the whole workbench session) it is
+// { contract, chat, link }; on the chat view's page (role chat, a panel of that core) it is { contract, link } with no chat, because the
+// core is not in that page and closing that page ends nothing of it.
 import { mountChatView } from '@jawata/chat-view';
 import { VIEW_CONTRACT_VERSION } from '@jawata/chat-core/view';
 import { createChat, createInProcessLink } from '@jawata/chat-core';
@@ -45,17 +47,27 @@ window.jawataHostDeliver = (text) => {
   if (message.kind === 'theme') { theme.textContent = message.css; } else { receive(message); }
 };
 
-// D53 (r): Agent Control and btw are views of their own, each a page with a role; the one core is in the chat's page and they reach it through Java
+// D53 (r): the chat, Agent Control and btw are views of their own, each a page with a role; the one core is in the hidden page without a role
+// that lives as long as the workbench, and they reach it through Java
 const role = new URLSearchParams(location.search).get('role');
 
 function startPanel() {
-  let hear = null;
-  receive = (message) => { if (message.kind === 'view') { hear?.(message.message); } };
+  const hearing = new Set();
+  receive = (message) => { if (message.kind === 'view') { [...hearing].forEach(hear => hear(message.message)); } };
   early.splice(0).forEach(receive);
-  mountChatView(root, {
-    send(intent) { bridge.call({ op: 'fromPanel', role, intent }); },
-    onMessage(handler) { hear = handler; return { dispose() { hear = null; } }; },
-  }, role);
+  const link = {
+    deliver(intent) { bridge.call({ op: 'fromPanel', role, intent }); },
+    page: {
+      send(intent) { link.deliver(intent); },
+      onMessage(handler) { hearing.add(handler); return { dispose() { hearing.delete(handler); } }; },
+    },
+  };
+  mountChatView(root, link.page, role);
+  if (role === 'chat') {
+    // only the chat has a field to paste into; its page keeps the handle the tests and the commands use, with no core in it
+    pasteFromTheClipboard(link);
+    window.jawataChatPage = { contract: VIEW_CONTRACT_VERSION, link };
+  }
   bridge.call({ op: 'panelReady', role });
 }
 

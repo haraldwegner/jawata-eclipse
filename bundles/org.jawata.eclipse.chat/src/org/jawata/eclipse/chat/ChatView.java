@@ -7,7 +7,8 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.part.ViewPart;
 
 /**
- * The chat as a view (plan Stage 21): the person opens it from Window > Show View, and it shows the chat built by {@link ChatPlacement}.
+ * The chat as a view (plan Stage 21): the person opens it from Window > Show View, and it shows the chat built by {@link ChatPlacement},
+ * a panel of the workbench's {@link ChatCore}: closing the view leaves the core, its host and its agent running.
  * A chat that opens for the first time goes where the person chose, in the middle (the editor area) or in the side panel, as
  * {@link ChatPlacementChoice} says (Stage 23, his pick of 2026-10-28). A chat that is restored after a restart, or that the person has
  * dragged somewhere, stays where it is.
@@ -28,7 +29,7 @@ public final class ChatView extends ViewPart {
 
     @Override
     public void createPartControl(Composite parent) {
-        chat = new ChatPlacement(parent, () -> getSite().getShell(), message -> getViewSite().getActionBars().getStatusLineManager().setMessage(message));
+        chat = new ChatPlacement(parent);
         MPart part = getSite().getService(MPart.class);
         modelEntry = part;
         if (part != null && !part.getPersistedState().containsKey(PLACED)) {
@@ -125,7 +126,8 @@ public final class ChatView extends ViewPart {
     }
 
     /**
-     * The host serving this view's page, through which an Eclipse command sends the chat a command.
+     * The host of the workbench's core, through which an Eclipse command sends the chat a command; the same object whether this view is
+     * open or was closed and opened again.
      *
      * @return the host, or null before the view's controls exist
      */

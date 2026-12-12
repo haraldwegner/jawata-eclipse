@@ -1,13 +1,26 @@
 package org.jawata.eclipse.chat;
 
 import java.io.IOException;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.Map;
 
+import org.eclipse.core.commands.Command;
+import org.eclipse.core.commands.ParameterizedCommand;
+import org.eclipse.core.commands.common.CommandException;
+import org.eclipse.core.filesystem.EFS;
 import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.IExecutableExtension;
 import org.eclipse.swt.widgets.Composite;
 import org.eclipse.ui.IWorkbenchPage;
+import org.eclipse.ui.IWorkbenchWindow;
 import org.eclipse.ui.PartInitException;
+import org.eclipse.ui.PlatformUI;
+import org.eclipse.ui.commands.ICommandService;
+import org.eclipse.ui.handlers.IHandlerService;
+import org.eclipse.ui.ide.IDE;
 import org.eclipse.ui.part.ViewPart;
 
 import com.fasterxml.jackson.databind.JsonNode;
@@ -21,6 +34,9 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
 
     /** The id plugin.xml gives the btw view. */
     static final String BTW_ID = "org.jawata.eclipse.chat.btw";
+
+    /** The id the Choose plans folder command is registered under. */
+    private static final String CHOOSE_PLANS_FOLDER = "org.jawata.eclipse.choosePlansFolder";
 
     private final ObjectMapper json = new ObjectMapper();
     private String role = "agents";
@@ -52,6 +68,12 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
                 case "fromPanel":
                     ChatHost.panelAsked(role, op.path("intent"));
                     return null;
+                case "choosePlansFolder":
+                    chooseThePlansFolder(op.path("folder"));
+                    return null;
+                case "openPath":
+                    openThePath(op.path("path"));
+                    return null;
                 default:
                     return null;
             }
@@ -69,6 +91,59 @@ public final class ChatPanelView extends ViewPart implements IExecutableExtensio
                 // the panel stays empty and the error is in the workbench's own log
             }
         });
+    }
+
+    /** Runs the Choose plans folder command with the folder given, for the project role only. */
+    private void chooseThePlansFolder(JsonNode folder) {
+        if (!"project".equals(role)) {
+            return;
+        }
+        String given = folder.isTextual() ? folder.asText() : null;
+        PlatformUI.getWorkbench().getDisplay().asyncExec(() -> runChoosePlansFolder(given));
+    }
+
+    /** Executes the registered command, its one parameter set to the folder when one is given. */
+    private static void runChoosePlansFolder(String given) {
+        try {
+            Command command = PlatformUI.getWorkbench().getService(ICommandService.class).getCommand(CHOOSE_PLANS_FOLDER);
+            ParameterizedCommand run = given == null
+                    ? ParameterizedCommand.generateCommand(command, null)
+                    : ParameterizedCommand.generateCommand(command, Map.of(command.getParameters()[0].getId(), given));
+            PlatformUI.getWorkbench().getService(IHandlerService.class).executeCommand(run, null);
+        } catch (CommandException refused) {
+            // the command's own refusal is shown by the command
+        }
+    }
+
+    /** Opens an existing regular file in an editor, for the project role only; anything else opens nothing. */
+    private void openThePath(JsonNode path) {
+        if (!"project".equals(role) || !path.isTextual()) {
+            return;
+        }
+        Path file;
+        try {
+            file = Path.of(path.asText()).toAbsolutePath().normalize();
+        } catch (InvalidPathException notAPath) {
+            return;
+        }
+        if (!Files.isRegularFile(file)) {
+            return;
+        }
+        URI uri = file.toUri();
+        PlatformUI.getWorkbench().getDisplay().asyncExec(() -> openTheFile(uri));
+    }
+
+    /** Opens the file at the URI in an editor of the active window's active page, if there is one. */
+    private static void openTheFile(URI uri) {
+        IWorkbenchWindow window = PlatformUI.getWorkbench().getActiveWorkbenchWindow();
+        if (window == null || window.getActivePage() == null) {
+            return;
+        }
+        try {
+            IDE.openEditorOnFileStore(window.getActivePage(), EFS.getLocalFileSystem().getStore(uri));
+        } catch (PartInitException cannotOpen) {
+            // the editor did not open and the error is in the workbench's own log
+        }
     }
 
     @Override

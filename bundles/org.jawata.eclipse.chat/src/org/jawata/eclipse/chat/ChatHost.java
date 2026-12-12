@@ -81,7 +81,7 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
                         dialogs.error(mismatch);
                     }
                     reopenLastConversation();
-                    chatStarted();
+                    ChatCore.started(this);
                     yield null;
                 }
                 case "toPanel" -> {
@@ -100,7 +100,7 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
                     answer(op.path("ticket").asText(), chosenFiles());
                     yield null;
                 }
-                case "clipboardPicture" -> clipboardPicture();
+                case "clipboardPicture" -> ChatCore.clipboardPicture(page.getDisplay());
                 case "spawn" -> {
                     spawn(op);
                     yield null;
@@ -216,14 +216,18 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
 
     /** Sends the page the theme as it is now, so an open chat is restyled at once. */
     public void refreshTheme() {
-        if (page.isDisposed() || !page.isLoaded()) {
+        if (!page.isDisposed() && page.isLoaded()) {
             // a page not yet loaded asks for the theme itself when it starts
-            return;
+            Map<String, Object> event = new LinkedHashMap<>();
+            event.put("kind", "theme");
+            event.put("css", themeCss());
+            deliver(event);
         }
-        Map<String, Object> event = new LinkedHashMap<>();
-        event.put("kind", "theme");
-        event.put("css", themeCss());
-        deliver(event);
+        for (ChatPage panel : ChatCore.PANELS.values()) {
+            if (!panel.isDisposed()) {
+                panel.deliver(json.createObjectNode().put("kind", "theme").put("css", WidgetTheme.css(panel)).toString());
+            }
+        }
     }
 
     /**
@@ -339,7 +343,7 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
         deliver(Map.of("kind", "agentError", "id", agentId, "error", message));
     }
 
-    private void deliver(Map<String, ?> event) {
+    void deliver(Map<String, ?> event) {
         try {
             page.deliver(json.writeValueAsString(event));
         } catch (JsonProcessingException unwritable) {
@@ -347,45 +351,24 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
         }
     }
 
-    /** The views beside the chat that are open, by role. Their pages only show: the core is in the chat's page, reached through the chat's host. */
-    private static final Map<String, ChatPage> PANELS = new java.util.concurrent.ConcurrentHashMap<>();
-    private static volatile ChatHost chat;
-
     /** A view beside the chat has its page ready: the chat's core starts serving it, now or when the chat starts. */
     static void panelJoined(String role, ChatPage panel) {
-        PANELS.put(role, panel);
-        ChatHost host = chat;
-        if (host != null) {
-            host.deliver(Map.of("kind", "panelOpen", "role", role));
-        }
+        ChatCore.panelJoined(role, panel);
     }
 
     /** A view beside the chat has closed. */
     static void panelLeft(String role) {
-        PANELS.remove(role);
-        ChatHost host = chat;
-        if (host != null) {
-            host.deliver(Map.of("kind", "panelClosed", "role", role));
-        }
+        ChatCore.panelLeft(role);
     }
 
     /** What a view beside the chat asked, on its way to the core. */
     static void panelAsked(String role, JsonNode intent) {
-        ChatHost host = chat;
-        if (host != null) {
-            host.deliver(Map.of("kind", "panelIntent", "role", role, "intent", intent));
-        }
-    }
-
-    /** The chat's page has started: every view already open beside it is joined to it. */
-    private void chatStarted() {
-        chat = this;
-        PANELS.keySet().forEach(role -> deliver(Map.of("kind", "panelOpen", "role", role)));
+        ChatCore.panelAsked(role, intent);
     }
 
     /** What the core tells a view beside the chat. */
     private void toPanel(String role, JsonNode message) {
-        ChatPage panel = PANELS.get(role);
+        ChatPage panel = ChatCore.PANELS.get(role);
         if (panel != null && !panel.isDisposed()) {
             panel.deliver(json.createObjectNode().put("kind", "view").<com.fasterxml.jackson.databind.node.ObjectNode>set("message", message).toString());
         }
@@ -409,24 +392,6 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
             }
         } catch (org.eclipse.ui.PartInitException cannotOpen) {
             log.accept("The btw view could not be opened: " + cannotOpen.getMessage());
-        }
-    }
-
-    /** The picture on the clipboard as a PNG for the agent, or null when the clipboard holds none. */
-    private String clipboardPicture() throws IOException {
-        org.eclipse.swt.dnd.Clipboard clipboard = new org.eclipse.swt.dnd.Clipboard(page.getShell().getDisplay());
-        try {
-            org.eclipse.swt.graphics.ImageData picture = (org.eclipse.swt.graphics.ImageData) clipboard.getContents(org.eclipse.swt.dnd.ImageTransfer.getInstance());
-            if (picture == null) {
-                return null;
-            }
-            org.eclipse.swt.graphics.ImageLoader saver = new org.eclipse.swt.graphics.ImageLoader();
-            saver.data = new org.eclipse.swt.graphics.ImageData[] {picture};
-            java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
-            saver.save(png, org.eclipse.swt.SWT.IMAGE_PNG);
-            return json.writeValueAsString(Map.of("mimeType", "image/png", "data", java.util.Base64.getEncoder().encodeToString(png.toByteArray())));
-        } finally {
-            clipboard.dispose();
         }
     }
 
@@ -471,8 +436,8 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
     /** Ends every agent. */
     @Override
     public void close() {
-        if (chat == this) {
-            chat = null;
+        if (ChatCore.chat == this) {
+            ChatCore.chat = null;
         }
         stopWatching.run();
         stopWatchingTheme.run();

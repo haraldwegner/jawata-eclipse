@@ -10,7 +10,9 @@ Automatic-Module-Name: org.jawata.eclipse.chat
 Require-Bundle: org.eclipse.core.runtime,
  org.eclipse.ui,
  org.eclipse.e4.ui.model.workbench,
- org.eclipse.e4.ui.workbench
+ org.eclipse.e4.ui.workbench,
+ org.eclipse.ui.ide,
+ org.eclipse.core.filesystem
 Import-Package: com.fasterxml.jackson.core,
  com.fasterxml.jackson.databind,
  com.fasterxml.jackson.databind.node,
