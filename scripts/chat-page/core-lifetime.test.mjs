@@ -22,6 +22,9 @@ const stubSources = {
   '@jawata/chat-view': 'export const mountChatView = (...a) => globalThis.__stub.mountChatView(...a);',
   '@jawata/chat-core/view': 'export const VIEW_CONTRACT_VERSION = 99;',
   '@jawata/chat-core': 'export const createChat = (...a) => globalThis.__stub.createChat(...a); export const createInProcessLink = (...a) => globalThis.__stub.createInProcessLink(...a);',
+  '@jawata/project-view': 'export const ProjectPage = globalThis.__stub.ProjectPage; export const createProjectSource = (...a) => globalThis.__stub.createProjectSource(...a); export const createProjectBridge = (...a) => globalThis.__stub.createProjectBridge(...a); export const createProxySource = (...a) => globalThis.__stub.createProxySource(...a);',
+  'react': 'export const createElement = (...a) => globalThis.__stub.createElement(...a);',
+  'react-dom/client': 'export const createRoot = (...a) => globalThis.__stub.createRoot(...a);',
   './host-adapter.js': 'export const createEclipseHost = (...a) => globalThis.__stub.createEclipseHost(...a);',
   './commands.js': 'export const chatCommands = (...a) => globalThis.__stub.chatCommands(...a); export const commandQueue = (...a) => globalThis.__stub.commandQueue(...a);',
 };
@@ -29,7 +32,7 @@ const stubSources = {
 register('data:text/javascript,' + encodeURIComponent(`
 const sources = ${JSON.stringify(stubSources)};
 export async function resolve(specifier, context, nextResolve) {
-  const bare = specifier.startsWith('@jawata/');
+  const bare = specifier.startsWith('@jawata/') || ['react', 'react-dom/client'].includes(specifier);
   const ofEntry = specifier.startsWith('./') && (context.parentURL ?? '').includes('/chat-page/entry.js');
   if ((bare || ofEntry) && sources[specifier]) {
     return { url: 'data:text/javascript,' + encodeURIComponent(sources[specifier]), shortCircuit: true };
@@ -75,7 +78,10 @@ async function pageAt(search) {
     createChat() {
       const chat = {
         flow: {},
+        sessions: { request() { return Promise.resolve(null); }, isConnected() { return false; }, getActiveSessionId() { return null; } },
+        onSessionUpdate() { return () => {}; },
         controller: {
+          sendPrompt() { return Promise.resolve(); },
           attach() { seen.attached += 1; return { dispose() {} }; },
           attachPanel(port) { seen.attachedPanels.push(port); port.onDispose(() => { seen.panelsClosed.push(port); }); return { dispose() {} }; },
           handle() {},
@@ -95,6 +101,12 @@ async function pageAt(search) {
     createEclipseHost() { return { ports: {}, receive() {} }; },
     chatCommands() { return {}; },
     commandQueue() { return () => {}; },
+    ProjectPage: { name: 'ProjectPage' },
+    createElement(type, props) { return { type, props }; },
+    createRoot() { return { render() {} }; },
+    createProxySource() { return { source: {}, receive() {} }; },
+    createProjectSource() { return {}; },
+    createProjectBridge() { return { handle() {}, dispose() {} }; },
   };
 
   scenarios += 1;
@@ -124,7 +136,7 @@ test('the core page: a panelClosed for any other role does not dispose the core 
     page.deliver({ kind: 'panelOpen', role });
     page.deliver({ kind: 'panelClosed', role });
   }
-  assert.equal(page.seen.panelsClosed.length, 3, 'each panel was closed');
+  assert.equal(page.seen.panelsClosed.length, 2, 'each panel that attaches was closed; the project role has no attached port');
   assert.equal(page.seen.disposed, 0, 'and the core stands');
 });
 

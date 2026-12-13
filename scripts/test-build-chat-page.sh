@@ -50,6 +50,7 @@ else
     fail "the html does not load $(basename "${js:-none}") or has no root element"
 fi
 [ -n "$js" ] && grep -q 'session-banner' "$js" && ok "the js holds the chat view" || fail "the js does not hold the chat view"
+[ -n "$js" ] && grep -q 'Reading the project' "$js" && ok "the js holds the project page" || fail "the js does not hold the project page"
 if [ -n "$js" ] && grep -q 'jawataHostCall' "$js" && grep -q 'jawataHostDeliver' "$js" && ! grep -q 'acquireVsCodeApi()' "$js"; then
     ok "the js is the chat on the Eclipse host adapter: it speaks jawataHostCall and jawataHostDeliver and does not call acquireVsCodeApi"
 else
@@ -81,7 +82,7 @@ before="$(stat -c '%n %Y' "$chat"/packed/*.tgz 2>/dev/null)"
 out2="$(run 2>&1)"; code2=$?
 after="$(stat -c '%n %Y' "$chat"/packed/*.tgz 2>/dev/null)"
 if [ "$code2" -eq 0 ] && [ -n "$before" ] && [ "$before" = "$after" ] && ! echo "$out2" | grep -q 'npm run pack'; then
-    ok "a second run exits 0 and leaves the three tarballs untouched ($(echo "$before" | wc -l) files, same timestamps)"
+    ok "a second run exits 0 and leaves the four tarballs untouched ($(echo "$before" | wc -l) files, same timestamps)"
 else
     fail "a second run: exit $code2, tarballs before/after differ or repacked: $out2"
 fi

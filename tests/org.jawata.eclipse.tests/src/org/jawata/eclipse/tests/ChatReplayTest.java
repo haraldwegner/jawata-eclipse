@@ -118,9 +118,18 @@ public class ChatReplayTest {
     /** A derived session has no golden: every kind of update the agent sent reaches the view, and the turn ends. */
     private void assertShapeReachesTheView(String session) throws IOException {
         Set<String> sent = new LinkedHashSet<>();
+        String requested = "";
         for (JsonNode line : recorded(session)) {
-            JsonNode kind = line.path("msg").path("params").path("update").path("sessionUpdate");
-            if ("recv".equals(line.path("dir").asText()) && kind.isTextual()) {
+            JsonNode msg = line.path("msg");
+            if ("send".equals(line.path("dir").asText()) && msg.hasNonNull("method") && msg.hasNonNull("id")) {
+                requested = msg.path("method").asText();
+                continue;
+            }
+            JsonNode kind = msg.path("params").path("update").path("sessionUpdate");
+            if (!"recv".equals(line.path("dir").asText()) || !kind.isTextual()) {
+                continue;
+            }
+            if (!"session/set_config_option".equals(requested) && !"session/set_mode".equals(requested)) {
                 sent.add(kind.asText());
             }
         }

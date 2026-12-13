@@ -6,8 +6,8 @@
 # chat.ref at the repository root (as engine.version names the engine). This script
 #   1. finds the chat checkout (JAWATA_CHAT, default ../jawata-chat) and refuses it when its HEAD is not the commit in chat.ref
 #      (JAWATA_CHAT_ALLOW_DRIFT=1 builds anyway and says so);
-#   2. runs `npm ci` and `npm run pack` there ONLY when packed/ lacks the three tarballs or a source is newer than one of them;
-#   3. installs the three tarballs, all together in one command, plus pinned webpack into .work/chat-page, and bundles scripts/chat-page/entry.js;
+#   2. runs `npm ci` and `npm run pack` there ONLY when packed/ lacks the four tarballs or a source is newer than one of them;
+#   3. installs the four tarballs, all together in one command, plus pinned webpack into .work/chat-page, and bundles scripts/chat-page/entry.js;
 #   4. writes index.html, chat.js, the licence texts (LICENSE.txt: jawata's AGPL-3.0-only; THIRD-PARTY-LICENSES.txt and
 #      chat.js.LICENSE.txt: the bundled libraries) and view-contract.json (the contract number the page speaks, read from chat-core's
 #      compiled view contract) into the page folder;
@@ -47,12 +47,12 @@ if [ -n "$(git -C "$chat" status --porcelain --untracked-files=no)" ]; then
 fi
 
 # 2. the tarballs: rebuilt only when missing or older than the sources they are packed from
-tarballs() { ls "$chat"/packed/jawata-acp-contract-*.tgz "$chat"/packed/jawata-chat-core-*.tgz "$chat"/packed/jawata-chat-view-*.tgz 2>/dev/null || true; }
+tarballs() { ls "$chat"/packed/jawata-acp-contract-*.tgz "$chat"/packed/jawata-chat-core-*.tgz "$chat"/packed/jawata-chat-view-*.tgz "$chat"/packed/jawata-project-view-*.tgz 2>/dev/null || true; }
 needs_pack() {
-    [ "$(tarballs | wc -l)" -eq 3 ] || return 0
+    [ "$(tarballs | wc -l)" -eq 4 ] || return 0
     local oldest
     oldest="$(ls -tr $(tarballs) | head -1)"
-    [ -n "$(cd "$chat" && find packages/acp-contract packages/chat-core packages/chat-view \
+    [ -n "$(cd "$chat" && find packages/acp-contract packages/chat-core packages/chat-view packages/project-view \
         \( -name node_modules -o -name dist -o -name test \) -prune -o -type f -newer "$oldest" -print -quit; \
         find package.json package-lock.json scripts/build.mjs -newer "$oldest" -print -quit)" ]
 }
@@ -62,7 +62,7 @@ if needs_pack; then
 else
     echo "build-chat-page: the tarballs in $chat/packed are up to date; not repacking"
 fi
-[ "$(tarballs | wc -l)" -eq 3 ] || die "$chat/packed does not hold exactly the three tarballs (acp-contract, chat-core, chat-view) after packing"
+[ "$(tarballs | wc -l)" -eq 4 ] || die "$chat/packed does not hold exactly the four tarballs (acp-contract, chat-core, chat-view, project-view) after packing"
 tars=($(tarballs))
 
 # 3. the scratch folder: the tarballs, in ONE install, and the bundler; reinstalled only when either changed
@@ -95,7 +95,7 @@ rm -rf "$conformance"; mkdir -p "$conformance"
 cp "$here/scripts/chat-page/conformance.html" "$scratch/out/conformance.js" "$conformance/"
 [ -f "$scratch/out/chat.js.LICENSE.txt" ] && cp "$scratch/out/chat.js.LICENSE.txt" "$page/chat.js.LICENSE.txt"
 {
-    echo "The jawata chat page: jawata's own code (@jawata/chat-core, @jawata/chat-view, @jawata/acp-contract) is licensed AGPL-3.0-only."
+    echo "The jawata chat page: jawata's own code (@jawata/chat-core, @jawata/chat-view, @jawata/acp-contract, @jawata/project-view) is licensed AGPL-3.0-only."
     echo "Source: the jawata-chat repository, commit $head. The licences of the third-party libraries the page bundles are in THIRD-PARTY-LICENSES.txt."
     echo
     cat "$scratch/node_modules/@jawata/chat-core/LICENSE"

@@ -12,9 +12,15 @@
 // tells the view through `link.page.onMessage`: on the core's page (no role, hidden, one for the whole workbench session) it is
 // { contract, chat, link }; on the chat view's page (role chat, a panel of that core) it is { contract, link } with no chat, because the
 // core is not in that page and closing that page ends nothing of it.
+// THE PROJECT ROLE (plan 28k S6.2): a panel page of the role project mounts the project page (ProjectPage from @jawata/project-view) on a proxy
+// source, not the chat view; the core gives that role a project bridge (createProjectBridge) on one project source made from the chat, not a
+// chat-view port. The project page has no chat and sets no window.jawataChatPage.
 import { mountChatView } from '@jawata/chat-view';
 import { VIEW_CONTRACT_VERSION } from '@jawata/chat-core/view';
 import { createChat, createInProcessLink } from '@jawata/chat-core';
+import { ProjectPage, createProjectSource, createProjectBridge, createProxySource } from '@jawata/project-view';
+import { createElement } from 'react';
+import { createRoot } from 'react-dom/client';
 import { createEclipseHost } from './host-adapter.js';
 import { chatCommands, commandQueue } from './commands.js';
 
@@ -51,7 +57,35 @@ window.jawataHostDeliver = (text) => {
 // that lives as long as the workbench, and they reach it through Java
 const role = new URLSearchParams(location.search).get('role');
 
+/**
+ * The project panel's page (role project): ProjectPage on a proxy source. The page answers open, choosePlansFolder and chooseFile itself, in
+ * this panel only (Java's ChatPanelView answers those ops for role project); snapshot, command and prompt go to the core as intents.
+ */
+function startProjectPanel() {
+  let answerPage = () => {};
+  const post = (message) => {
+    if (message.type === 'open') {
+      bridge.call({ op: 'openPath', path: message.path });
+    } else if (message.type === 'choosePlansFolder') {
+      bridge.call({ op: 'choosePlansFolder' });
+      answerPage({ type: 'chosen', id: message.id, path: null });
+    } else if (message.type === 'chooseFile') {
+      const picked = bridge.call({ op: 'chooseFile', title: message.title });
+      answerPage({ type: 'chosen', id: message.id, path: picked?.path ?? null });
+    } else {
+      bridge.call({ op: 'fromPanel', role, intent: message });
+    }
+  };
+  const proxy = createProxySource(post);
+  answerPage = proxy.receive;
+  receive = (message) => { if (message.kind === 'view') { proxy.receive(message.message); } };
+  early.splice(0).forEach(receive);
+  createRoot(root).render(createElement(ProjectPage, { source: proxy.source }));
+  bridge.call({ op: 'panelReady', role });
+}
+
 function startPanel() {
+  if (role === 'project') { startProjectPanel(); return; }
   const hearing = new Set();
   receive = (message) => { if (message.kind === 'view') { [...hearing].forEach(hear => hear(message.message)); } };
   early.splice(0).forEach(receive);
@@ -74,7 +108,33 @@ function startPanel() {
 /** The chat's page: one port of the core for each panel view Java says has opened. */
 function panelPorts(chat) {
   const ports = new Map();
+  // one project source for the core, made from the chat; each project panel opening gets its own bridge on it
+  const projectSource = createProjectSource({
+    request: (method, params) => chat.sessions.request(method, params),
+    isConnected: () => chat.sessions.isConnected(),
+    activeSessionId: () => chat.sessions.getActiveSessionId(),
+    onSessionUpdate: (listener) => chat.onSessionUpdate(listener),
+    prompt: (text) => {
+      chat.controller.sendPrompt(text).catch((error) => {
+        bridge.call({ op: 'log', message: `ERROR a prompt the person sent failed: ${error instanceof Error ? error.message : String(error)}` });
+      });
+    },
+    open: () => {},
+  });
+  let projectBridge = null;
+  const projectPanel = (message) => {
+    if (message.kind === 'panelOpen') {
+      projectBridge?.dispose();
+      projectBridge = createProjectBridge(projectSource, (msg) => bridge.call({ op: 'toPanel', role: 'project', message: msg }));
+    } else if (message.kind === 'panelIntent') {
+      projectBridge?.handle(message.intent);
+    } else if (message.kind === 'panelClosed') {
+      projectBridge?.dispose();
+      projectBridge = null;
+    }
+  };
   return (message) => {
+    if (message.role === 'project' && message.kind.startsWith('panel')) { projectPanel(message); return; }
     if (message.kind === 'panelOpen') {
       const port = {
         hear: null,
