@@ -16,6 +16,7 @@ import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.jawata.eclipse.host.EclipseEngine;
 import org.jawata.eclipse.host.EclipseSettings;
 import org.jawata.eclipse.host.PlansFolderSetting;
+import org.jawata.mcp.engine.SettingKeys;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +77,14 @@ public class PlansFolderSettingTest {
         String read = new EclipseSettings(instance, configuration, Map.of(), key -> null, key -> null).get(KEY).orElse(null);
         assertEquals(expected, read);
         assertEquals("jawata.plans.folder", KEY);
+    }
+
+    @Test
+    void plansFolderKeyIsTheEnginesSettingKey() throws Exception {
+        // read through reflection: KEY is a compile-time constant and javac would copy its value into this class
+        Object eclipseKey = PlansFolderSetting.class.getField("KEY").get(null);
+        assertEquals(SettingKeys.PLANS_FOLDER.name(), eclipseKey,
+            "the Eclipse key " + eclipseKey + " is not the engine's setting key " + SettingKeys.PLANS_FOLDER.name());
     }
 
     @Test
