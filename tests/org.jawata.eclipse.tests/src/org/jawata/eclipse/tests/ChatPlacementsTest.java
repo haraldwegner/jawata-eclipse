@@ -53,6 +53,7 @@ import org.junit.jupiter.api.Test;
  * again where they chose; one that is open stays where it is. The picture of each place is saved where the ux seat reads it
  * ({@code jawata.ux.dir}, else the temp folder).
  */
+@org.junit.jupiter.api.extension.ExtendWith(ChatCoreEnded.class)
 public class ChatPlacementsTest {
 
     /** The mark the view keeps in the workbench's saved layout once placed (the same text as the view's own constant, which is not visible here). */

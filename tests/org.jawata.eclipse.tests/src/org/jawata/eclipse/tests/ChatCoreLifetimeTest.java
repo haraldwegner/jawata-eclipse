@@ -54,7 +54,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * handle {@code window.jawataChatPage.chat}); Agent Control's page is the page whose address says {@code role=agents}; both are looked for in
  * every shell of the display, the hidden one included.
  */
-@ExtendWith(ChatPlacementSetup.class)
+@ExtendWith({ChatPlacementSetup.class, ChatCoreEnded.class})
 public class ChatCoreLifetimeTest {
 
     /** The id plugin.xml gives Agent Control. */

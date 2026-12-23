@@ -31,7 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
  * with the value worked out here from SWT and JFace; the second shows the real chat view and watches its page restyle itself, once on the
  * page's own refresh and once on the system's settings event, which is the one a theme switch raises.
  */
-@ExtendWith(ChatPlacementSetup.class)
+@ExtendWith({ChatPlacementSetup.class, ChatCoreEnded.class})
 public class ChatThemePageTest {
 
     private static final RGB GROUND = new RGB(0x12, 0x34, 0x56);

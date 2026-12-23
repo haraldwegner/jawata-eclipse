@@ -41,6 +41,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
  * the page to reopen that conversation, unless the person turned it off, none was kept or no agent is set. The preferences hold it, and
  * the preference page has the two new choices.
  */
+@org.junit.jupiter.api.extension.ExtendWith(ChatCoreEnded.class)
 public class ChatLastConversationTest {
 
     private static final String STARTED = "{\"op\":\"started\",\"contract\":6}";
