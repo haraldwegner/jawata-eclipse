@@ -81,11 +81,11 @@ public class JawataPreferencePageTest {
         try {
             // the ones the launcher sets or that are experiments (his ruling of 2026-10-28), the three seat settings and the six memory settings
             // that have pages of their own (28h S18a, 28k Stages 25j and 25k), the switch that seals the seats in the engine (28k Stage 25b),
-            // and the three whose own words say they are not the person's here (28k Stage 25k), in the engine's order
+            // the three whose own words say they are not the person's here (28k Stage 25k), and the plans folder the host sets (28k Stage 25o: the Choose plans folder command), in the engine's order
             List<String> launcherOnes = List.of("jawata.backups.depth", "jawata.backups.scheduled.depth", "jawata.stories.dir",
                 "jawata.transcript.enabled", "jawata.experience.store", "jawata.project.path", "jawata.memory.roots", "jawata.tools.dir",
                 "jawata.engine.notes.dir", "jawata.dist.root", "jawata.workspace.root", "jawata.embed.symptoms", "jawata.seats.off",
-                "jawata.seats.brains", "jawata.seats.workflow", "jawata.seats.sealed");
+                "jawata.seats.brains", "jawata.seats.workflow", "jawata.seats.sealed", "jawata.plans.folder");
             List<String> registry = SettingKeys.all().stream().map(SettingKey::name).toList();
             assertTrue(registry.containsAll(launcherOnes), "the engine still has them, so their names here are right: " + registry);
             // the engine says who each setting is for; these are exactly the ones it does not mark for the person

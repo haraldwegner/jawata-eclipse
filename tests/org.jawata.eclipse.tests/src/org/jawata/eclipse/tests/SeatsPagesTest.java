@@ -31,7 +31,7 @@ public class SeatsPagesTest {
 
     private static final String SEATS = "org.jawata.eclipse.screens.seats";
     private static final String WORKFLOW = "org.jawata.eclipse.screens.workflow";
-    private static final List<String> KEYS = List.of("jawata.seats.off", "jawata.seats.brains", "jawata.seats.workflow");
+    private static final List<String> KEYS = List.of("jawata.seats.off", "jawata.seats.brains", "jawata.seats.workflow", "jawata.agent.hireBrains");
 
     private IEclipsePreferences preferences;
     private PreferenceDialog dialog;
@@ -106,7 +106,7 @@ public class SeatsPagesTest {
 
         assertTrue(ScreenPageProbe.press(dialog.getShell(), "Apply"), "the page has an Apply button");
         Await.found("Apply to write the preference", () -> when("architect".equals(preferences.get("jawata.seats.off", null))));
-        String hire = EngineCalls.call("hire", "{\"hirer\":\"main\",\"seat\":\"architect\",\"brief\":\"Review nothing.\",\"workingDirectory\":\""
+        String hire = EngineCalls.call("hire", "{\"hirer\":\"main\",\"seat\":\"architect\",\"brief\":\"Review nothing.\",\"task\":\"reviewing nothing\",\"workingDirectory\":\""
             + System.getProperty("java.io.tmpdir") + "\",\"steps\":[{\"tool\":\"health_check\",\"arguments\":{}}]}");
         assertTrue(hire.contains("switched off"), "the engine refuses the seat the page switched off: " + hire);
     }
@@ -282,8 +282,12 @@ public class SeatsPagesTest {
         Browser page = open(WORKFLOW, "workflow", "developer");
         send(page, "architect", "{setting: 'workflow', parent: 'pm', role: 'reviewer', escalatesTo: null}");
         applyUntil("jawata.seats.workflow", "architect=pm,reviewer");
+        // the engine checks the seat's brain before the hirer: a brain the registry offers, with a model, is stored for the seat
+        preferences.put("jawata.agent.hireBrains", "{\"codex\":{\"command\":[\"false\"],\"model\":\"stand-in-model\"}}");
+        preferences.put("jawata.seats.brains", "architect=codex/stand-in-model");
+        preferences.flush();
 
-        String hire = EngineCalls.call("hire", "{\"hirer\":\"main\",\"seat\":\"architect\",\"brief\":\"Review nothing.\",\"workingDirectory\":\""
+        String hire = EngineCalls.call("hire", "{\"hirer\":\"main\",\"seat\":\"architect\",\"brief\":\"Review nothing.\",\"task\":\"reviewing nothing\",\"workingDirectory\":\""
             + System.getProperty("java.io.tmpdir") + "\",\"steps\":[{\"tool\":\"health_check\",\"arguments\":{}}]}");
         assertTrue(hire.contains("its hirer is pm"), "main may no longer hire the seat the page moved under pm: " + hire);
     }

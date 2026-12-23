@@ -60,7 +60,7 @@ public class SealedSeatsInEclipseTest {
         registry.set("claude-code", program(java, agent, SEAT_DEFAULT));
         preferences = InstanceScope.INSTANCE.getNode(EclipseEngine.PLUGIN_ID);
         preferences.put("jawata.agent.hireBrains", registry.toString());
-        preferences.put("jawata.seats.brains", "cataloguer=codex");
+        preferences.put("jawata.seats.brains", "cataloguer=codex/stand-in-model;architect=codex/stand-in-model");
         preferences.flush();
 
         EclipseEngine engine = Await.found("the workbench started the engine", EngineStartup::running);
@@ -89,8 +89,7 @@ public class SealedSeatsInEclipseTest {
     }
 
     private String hire(String seat, String brief, Path seatFile) throws Exception {
-        ObjectNode args = JSON.createObjectNode().put("hirer", "chief-engineer").put("seat", seat).put("brief", brief)
-            .put("workingDirectory", dir.toString());
+        ObjectNode args = JSON.createObjectNode().put("hirer", "main").put("seat", seat).put("brief", brief).put("task", "describing nothing")            .put("workingDirectory", dir.toString());
         if (seatFile != null) {
             args.put("seatFile", seatFile.toString());
         }
@@ -106,7 +105,7 @@ public class SealedSeatsInEclipseTest {
 
     @Test
     public void aSeatIsHiredByNameAndRunsOnTheBrainItsSettingsChose() throws Exception {
-        String answer = hire("cataloguer", "Describe nothing and stop.", null);
+        String answer = hire("architect", "Describe nothing and stop.", null);
 
         assertFalse(answer.contains("\"success\":false"), "the hire by name was refused: " + answer);
         Set<String> seen = new TreeSet<>();
