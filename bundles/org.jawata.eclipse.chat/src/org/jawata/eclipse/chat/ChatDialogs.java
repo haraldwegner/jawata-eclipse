@@ -58,6 +58,13 @@ public interface ChatDialogs {
     void progressEnded(String ticket);
 
     /**
+     * Ends every work shown by {@link #progressBegun} that {@link #progressEnded} has not
+     * ended. Called when the chat host closes, so no progress stays in Eclipse's progress area.
+     */
+    default void endAllProgress() {
+    }
+
+    /**
      * Tells the person something that needs no answer.
      *
      * @param message the notice
