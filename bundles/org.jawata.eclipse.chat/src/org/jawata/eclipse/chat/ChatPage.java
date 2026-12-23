@@ -67,7 +67,11 @@ public final class ChatPage extends Composite {
             public void completed(ProgressEvent event) {
                 loaded = true;
                 browser.execute("window.dispatchEvent(new Event('jawata-host-ready'));");
-                flushPending();
+                getDisplay().asyncExec(() -> {
+                    if (!isDisposed()) {
+                        flushPending();
+                    }
+                });
             }
         });
         NavigationLock.install(browser, url);
