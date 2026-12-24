@@ -40,7 +40,7 @@ public class ProjectPageOverrideTest {
 
     @Test
     public void theOverrideOfAShowstopperIsOfferedAsItsChoiceAndStandsInTheRecord() throws Exception {
-        Path plans = createPlans();
+        Path plans = createPlans("SPEC_PLAN", "phase:alpha");
         harness = ProjectPageHarness.open(plans);
         try {
             harness.awaitElement("[data-role=header-line]");
@@ -61,6 +61,34 @@ public class ProjectPageOverrideTest {
 
         JsonNode override = overrideOf(plans);
         assertEquals("SPEC_PLAN", override.get("gate").asText(), "the record holds the override of the plan step of the phase");
+        assertEquals("let the spec through", override.get("words").asText(), "the record holds the words of the choice he took");
+        assertTrue(override.get("at").isTextual() && Instant.parse(override.get("at").asText()) != null, "the record holds the time of the override");
+        assertEquals(0, showstopperDecidedChoice(plans), "the record holds the showstopper as decided with the Override choice");
+    }
+
+    @Test
+    public void theOverrideOfASpecStepShowstopperWithNoPhaseIsOfferedAndStandsInTheRecord() throws Exception {
+        Path plans = createPlans("RAW_SPEC", "");
+        harness = ProjectPageHarness.open(plans);
+        try {
+            harness.awaitElement("[data-role=header-line]");
+        } catch (AssertionError missing) {
+            throw new AssertionError("the page header line did not appear; plans folder answer: " + harness.plansFolderAnswer()
+                + "; page body text: " + harness.evaluate("document.body.innerText"), missing);
+        }
+        harness.awaitElement(OVERRIDE_CHOICE);
+
+        assertEquals("Override", harness.text(OVERRIDE_CHOICE), "the waiting showstopper offers Override as its first choice");
+        assertEquals("showstopper", harness.evaluate("document.querySelector('" + SHOWSTOPPER_ROW + "').getAttribute('data-kind')"),
+            "the waiting row is of kind showstopper");
+
+        harness.click(OVERRIDE_CHOICE);
+        harness.awaitElement(CONFIRM);
+        harness.click(CONFIRM);
+        awaitRecordOverride(plans);
+
+        JsonNode override = overrideOf(plans);
+        assertEquals("RAW_SPEC", override.get("gate").asText(), "the record holds the override of the spec step, which has no phase");
         assertEquals("let the spec through", override.get("words").asText(), "the record holds the words of the choice he took");
         assertTrue(override.get("at").isTextual() && Instant.parse(override.get("at").asText()) != null, "the record holds the time of the override");
         assertEquals(0, showstopperDecidedChoice(plans), "the record holds the showstopper as decided with the Override choice");
@@ -111,11 +139,11 @@ public class ProjectPageOverrideTest {
      * A plans folder whose project-control.json (format 2) holds one imported sprint, 29a, with one stage, 1.1, and one open showstopper, x1, on
      * the spec step, whose choices are Override (index 0) and Keep it stopped.
      */
-    private static Path createPlans() throws IOException {
+    private static Path createPlans(String gate, String checkpoint) throws IOException {
         String record = "{\"format\":2,\"history\":[],\"plans\":[],\"sprints\":[{"
             + "\"audits\":[],\"cutFrom\":\"\",\"documents\":{\"brainstorm\":\"\",\"design\":\"\",\"plan\":\"\",\"raw\":\"\",\"spec\":\"\"},"
             + "\"importedSignOffs\":[],\"name\":\"29a\",\"phases\":{},\"releaseStages\":[],\"removed\":[],"
-            + "\"showstoppers\":[{\"id\":\"x1\",\"gate\":\"SPEC_PLAN\",\"checkpoint\":\"phase:alpha\",\"requirement\":\"the spec must be audited\",\"watch\":\"\","
+            + "\"showstoppers\":[{\"id\":\"x1\",\"gate\":\"" + gate + "\",\"checkpoint\":\"" + checkpoint + "\",\"requirement\":\"the spec must be audited\",\"watch\":\"\","
             + "\"noErrorFound\":false,\"choices\":[{\"label\":\"Override\",\"means\":\"let the spec through\",\"kind\":\"OVERRIDE\"},"
             + "{\"label\":\"Keep it stopped\",\"means\":\"the spec stays stopped\",\"kind\":\"ORDER\"}],"
             + "\"raisedAt\":\"2026-12-20T10:00:00Z\",\"raisedBy\":\"spec-auditor\",\"decided\":null}],"
