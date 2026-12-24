@@ -196,6 +196,70 @@ page_fixture "$work/plistchild" "" "" listchild
 page_run "$work/plistchild"
 page_expect "ProjectPageListTest testcase with a child element" 4 1 ProjectPageListTest
 
+# 17-24. d23_check on a named testcase (S8r5-A): a passing testcase with captured output passes; a failure, error or skipped child does not
+dcn=0
+dcheck_case() {  # $1 label, $2 the xml text, $3 the rc wanted, $4 a word the reason must name (or empty), then the testcase names
+    local label="$1" xmltext="$2" want="$3" named="$4" dir rc why
+    shift 4
+    dcn=$((dcn + 1)); dir="$work/dc$dcn"
+    mkdir -p "$dir/surefire"
+    printf '%s\n' 'Tests run: 1, Failures: 0, Errors: 0, Skipped: 0, Time elapsed: 5.5 s -- in org.jawata.eclipse.tests.ProjectPageImportTest' > "$dir/tests.out"
+    printf '%s\n' "$xmltext" > "$dir/surefire/TEST-org.jawata.eclipse.tests.ProjectPageImportTest.xml"
+    why="$(source "$lib"; d23_check "$dir/tests.out" "$dir/surefire" org.jawata.eclipse.tests.ProjectPageImportTest 1 "$@")"; rc=$?
+    if [ "$rc" = "$want" ] && { [ -z "$named" ] || printf '%s' "$why" | grep -q "$named"; }; then
+        echo "  ok    $label: rc $rc"
+    else
+        echo "  FAIL  $label: rc $rc (want $want) $why"
+        failures=$((failures + 1))
+    fi
+}
+
+real_name=theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne
+real_head='<testsuite name="org.jawata.eclipse.tests.ProjectPageImportTest" tests="1" failures="0" errors="0">'
+real_case="  <testcase name=\"$real_name\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"5.531\">
+    <system-err><![CDATA[Exception in thread \"jawata chat agent agent_1 end\" org.eclipse.swt.SWTException: Widget is disposed
+    at org.eclipse.swt.SWT.error(SWT.java:4934)
+    at org.jawata.eclipse.chat.ChatHost.onClosed(ChatHost.java:338)
+]]></system-err>
+  </testcase>"
+other_case='  <testcase name="aFailingNeighbourTest" classname="org.jawata.eclipse.tests.ProjectPageImportTest" time="0.1"><failure message="x">y</failure></testcase>'
+
+# (a) a passing testcase with a multi-line system-err CDATA child, in the real shape
+dcheck_case "(a) passing testcase with a multi-line system-err child" "$real_head
+$real_case
+</testsuite>" 0 "" "$real_name"
+# (b) a self-closed passing testcase
+dcheck_case "(b) self-closed passing testcase" "$real_head
+  <testcase name=\"$real_name\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"0.1\"/>
+</testsuite>" 0 "" "$real_name"
+# (c) a failure child
+dcheck_case "(c) testcase with a failure child" "$real_head
+  <testcase name=\"$real_name\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"0.1\"><failure message=\"boom\">expected true</failure></testcase>
+</testsuite>" 1 "$real_name" "$real_name"
+# (d) an error child
+dcheck_case "(d) testcase with an error child" "$real_head
+  <testcase name=\"$real_name\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"0.1\"><error message=\"boom\">npe</error></testcase>
+</testsuite>" 1 "$real_name" "$real_name"
+# (e) a skipped child
+dcheck_case "(e) testcase with a skipped child" "$real_head
+  <testcase name=\"$real_name\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"0.1\"><skipped/></testcase>
+</testsuite>" 1 "$real_name" "$real_name"
+# (f) the named testcase is absent from the file
+dcheck_case "(f) named testcase absent from the file" "$real_head
+  <testcase name=\"someOtherTest\" classname=\"org.jawata.eclipse.tests.ProjectPageImportTest\" time=\"0.1\"/>
+</testsuite>" 1 "$real_name" "$real_name"
+# (g) the named testcase passes with captured output; a neighbour testcase has a failure child
+dcheck_case "(g) named passes, a neighbour has a failure child" "$real_head
+$real_case
+$other_case
+</testsuite>" 0 "" "$real_name"
+# (h) the real surefire report of ProjectPageImportTest, when a copy exists under /tmp (else skipped, counted ok)
+if [ -f /tmp/28k-s8r5-fixtures/real-ProjectPageImportTest.xml ]; then
+    dcheck_case "(h) the real surefire report of ProjectPageImportTest" "$(cat /tmp/28k-s8r5-fixtures/real-ProjectPageImportTest.xml)" 0 "" "$real_name"
+else
+    echo "  ok    (h) skipped: no real copy"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "test-lib-d23: $failures case(s) wrong"
     exit 1

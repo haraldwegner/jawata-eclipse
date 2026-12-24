@@ -3,7 +3,8 @@
 
 # d23_check <tests_out> <surefire_dir> <class> <tests run> [testcase name...]
 # Prints the reason and returns 1 when the report does not show the class with the given count and no failure or error,
-# or when a named testcase is not a self-closed element (a child such as <skipped/> or <failure> makes it not pass).
+# or when a named testcase is absent or not passing: a self-closed element passes, and so does one that holds only captured output
+# (system-out, system-err, properties); a failure, error, skipped, flaky or rerun child makes it not pass.
 d23_check() {
     local tests_out="$1" sd="$2" cls="$3" n="$4"
     shift 4
@@ -22,9 +23,23 @@ d23_check() {
         echo "no surefire xml $xml for $cls"
         return 1
     fi
+    local block
     for name in "$@"; do
-        if ! grep -Eq "<testcase name=\"$name\"[^>]*/>" "$xml"; then
-            echo "$name is not a self-closed testcase in $xml"
+        # the testcase's own block: from its opening line to its closing tag, or only its opening line when self-closed
+        block="$(awk -v n="$name" '
+          !on && index($0, "<testcase name=\"" n "\"") { on = 1; first = 1 }
+          on {
+            print
+            if ($0 ~ /<\/testcase>/ || (first && $0 ~ /\/>[ \t]*$/)) exit
+            first = 0
+          }
+        ' "$xml")"
+        if [ -z "$block" ]; then
+            echo "$name is not a testcase in $xml"
+            return 1
+        fi
+        if printf '%s\n' "$block" | grep -Eq '<(failure|error|skipped|flakyFailure|rerunFailure|flakyError|rerunError)[ />]'; then
+            echo "$name is not a passing testcase in $xml"
             return 1
         fi
     done

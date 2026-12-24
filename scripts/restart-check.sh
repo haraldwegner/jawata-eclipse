@@ -21,7 +21,7 @@ set -uo pipefail
 
 eclipse="${1:?the Eclipse directory}"
 work="${2:?an empty work directory}"
-blue='srgb(53,132,228)'
+blue='srgb(21,83,158)'
 
 for tool in Xvfb xdotool convert import; do
     command -v "$tool" >/dev/null || { echo "restart-check: $tool is missing; nothing was checked"; exit 2; }

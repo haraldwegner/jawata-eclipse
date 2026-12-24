@@ -16,7 +16,7 @@ set -uo pipefail
 
 eclipse="${1:?the Eclipse directory}"
 work="${2:?an empty work directory}"
-blue='srgb(53,132,228)'
+blue='srgb(21,83,158)'
 title='Where should the jawata chat open?'
 
 for tool in Xvfb xdotool convert import; do
