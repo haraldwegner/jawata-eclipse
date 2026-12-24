@@ -112,8 +112,14 @@ public class ChatPageTest {
             JsonNode started = json.readTree(calls.get(positionOf("started")));
             assertEquals(recorded, started.path("contract").asInt(-1), "it carries the contract it was built against: " + started);
             assertTrue(positionOf("config") >= 0 && positionOf("config") < positionOf("started"), "it asked for its configuration before it started: " + calls);
-            Object mounted = UiThread.call(() ->((Browser) page.get().getChildren()[0]).evaluate("return document.getElementById('root').childElementCount;"));
-            assertTrue(((Number) mounted).intValue() > 0, "the view is mounted in the page: " + pageState(page.get()));
+            assertTrue(Await.until(() -> {
+                try {
+                    Object mounted = UiThread.call(() ->((Browser) page.get().getChildren()[0]).evaluate("return document.getElementById('root').childElementCount;"));
+                    return ((Number) mounted).intValue() > 0;
+                } catch (RuntimeException notYet) {
+                    return false;
+                }
+            }), "the view is mounted in the page: " + pageState(page.get()));
         } finally {
             Display.getDefault().syncExec(() -> {
                 host.get().close();
