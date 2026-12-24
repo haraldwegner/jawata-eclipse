@@ -87,7 +87,7 @@ d23_plans_check() {
 }
 
 # d23_page_lines <pkg> <tests_out> <surefire_dir>
-# Line per D23 item read from the Maven report: items 2, 3, 4 (the empty page), 5 (the audit row) and 6 (the stage mark), each
+# Line per D23 item read from the Maven report: items 2, 3, 4 (the empty page), 5 (the audit row and the override), 6 (the stage mark) and 8 (Agent Control), each
 # through d23_check on its one test class. Then the NOT RUN lines of the items with no passing test (never ok, never fail).
 d23_page_lines() {
     local pkg="$1" tests_out="$2" sd="$3" why
@@ -116,10 +116,18 @@ d23_page_lines() {
     else
         fail "D23 $pkg: a mark set in Eclipse reaches the engine as its channel is not shown: $why (ProjectPageMarkTest)"
     fi
-    d23_not_run "$pkg" "item 5, the override from the view" "the project-page override test is open: the page cannot read a record that holds a showstopper"
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageOverrideTest 1 theOverrideOfAShowstopperIsOfferedAsItsChoiceAndStandsInTheRecord)"; then
+        ok "D23 $pkg: the override of a showstopper is offered as his choice and stands in the record (ProjectPageOverrideTest)"
+    else
+        fail "D23 $pkg: the override of a showstopper offered as his choice and standing in the record is not shown: $why (ProjectPageOverrideTest)"
+    fi
     d23_not_run "$pkg" "item 4, the header states 'no plans folder yet', 'record changed outside' and 'saved, not pushed'" "not reachable in a started engine"
     d23_not_run "$pkg" "item 7" "off by his word: no shared plans folder, per workspace"
-    d23_not_run "$pkg" "item 8, Agent Control shows a running hire under its lead" "open: a delivered hire event does not draw"
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.AgentControlHireTest 1 aLeadAndItsRunningHireShowOnAgentControl)"; then
+        ok "D23 $pkg: a lead and its running hire show on Agent Control, the hire below the lead and both running (AgentControlHireTest)"
+    else
+        fail "D23 $pkg: a lead and its running hire on Agent Control are not shown: $why (AgentControlHireTest)"
+    fi
     d23_not_run "$pkg" "S6.3, the profile page" "deferred, ledger row 28k-D23-2"
 }
 

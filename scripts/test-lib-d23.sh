@@ -131,21 +131,23 @@ plans_case "good status, record does not name alpha" "$good_status" "$work/plans
 plans_case "escaped good status, record naming alpha" "$escaped_status" "$work/plans/project-control.json" 0
 
 # 12-16. d23_page_lines: the five item classes, one test each; d23_not_run lines never count as ok or fail
-page_classes=(ProjectPageImportTest ProjectPageListTest ProjectPageHeaderTest ProjectPageAuditTest ProjectPageMarkTest)
-page_methods=(theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne aListLongerThanTheViewScrollsToItsLastRow theEmptyPageShowsItsTextAndButtons theAuditRowOfAPhaseSaysNotAudited aClickOnTheStageMarkBoxMarksTheStageInThePageAndTheRecordAndASecondClickTakesItOff)
+page_classes=(ProjectPageImportTest ProjectPageListTest ProjectPageHeaderTest ProjectPageAuditTest ProjectPageMarkTest ProjectPageOverrideTest AgentControlHireTest)
+page_methods=(theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne aListLongerThanTheViewScrollsToItsLastRow theEmptyPageShowsItsTextAndButtons theAuditRowOfAPhaseSaysNotAudited aClickOnTheStageMarkBoxMarksTheStageInThePageAndTheRecordAndASecondClickTakesItOff theOverrideOfAShowstopperIsOfferedAsItsChoiceAndStandsInTheRecord aLeadAndItsRunningHireShowOnAgentControl)
 
 # $1 folder, $2 the class to leave out (or empty), $3 "headerfail" (the header class reports Failures: 1), $4 "listchild" (the list testcase has a child)
 page_fixture() {
-    local dir="$1" omit="$2" hf="$3" lc="$4" i c m fl child tc
+    local dir="$1" omit="$2" hf="$3" lc="$4" fc="${5:-}" i c m fl child tc
     mkdir -p "$dir/surefire"
     : > "$dir/tests.out"
-    for i in 0 1 2 3 4; do
+    for i in 0 1 2 3 4 5 6; do
         c="${page_classes[$i]}"; m="${page_methods[$i]}"
         [ "$c" = "$omit" ] && continue
         fl=0; [ "$c" = ProjectPageHeaderTest ] && [ -n "$hf" ] && fl=1
         child=""; [ "$c" = ProjectPageListTest ] && [ -n "$lc" ] && child=1
         printf 'Tests run: 1, Failures: %s, Errors: 0, Skipped: 0, Time elapsed: 1.0 s - in org.jawata.eclipse.tests.%s\n' "$fl" "$c" >> "$dir/tests.out"
-        if [ -n "$child" ]; then
+        if [ -n "$fc" ] && [ "$c" = "$fc" ]; then
+            tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"><failure message=\"x\">y</failure></testcase>"
+        elif [ -n "$child" ]; then
             tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"><skipped/></testcase>"
         else
             tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"/>"
@@ -164,10 +166,10 @@ page_expect() {
     if [ -n "$named" ]; then
         printf '%s\n' "${fails[@]+"${fails[@]}"}" | grep -q "$named" || named_ok=no
     fi
-    if [ "$nok" = "$wok" ] && [ "$nf" = "$wfail" ] && [ "$notrun" = 5 ] && [ "$bad" = 0 ] && [ "$named_ok" = yes ]; then
+    if [ "$nok" = "$wok" ] && [ "$nf" = "$wfail" ] && [ "$notrun" = 3 ] && [ "$bad" = 0 ] && [ "$named_ok" = yes ]; then
         echo "  ok    $label: ok $nok, fail $nf, NOT RUN $notrun"
     else
-        echo "  FAIL  $label: ok $nok (want $wok), fail $nf (want $wfail), NOT RUN $notrun (want 5), NOT RUN in ok or fail $bad, names $named_ok"
+        echo "  FAIL  $label: ok $nok (want $wok), fail $nf (want $wfail), NOT RUN $notrun (want 3), NOT RUN in ok or fail $bad, names $named_ok"
         failures=$((failures + 1))
     fi
 }
@@ -182,19 +184,27 @@ page_run() {
 
 page_fixture "$work/pgood" "" "" ""
 page_run "$work/pgood"
-page_expect "good page report: five items, no fail, five NOT RUN lines" 5 0 ""
+page_expect "good page report: seven items, no fail, three NOT RUN lines" 7 0 ""
 
 page_fixture "$work/pnomark" ProjectPageMarkTest "" ""
 page_run "$work/pnomark"
-page_expect "page report without the ProjectPageMarkTest line" 4 1 ProjectPageMarkTest
+page_expect "page report without the ProjectPageMarkTest line" 6 1 ProjectPageMarkTest
 
 page_fixture "$work/pheaderfail" "" headerfail ""
 page_run "$work/pheaderfail"
-page_expect "ProjectPageHeaderTest with Failures: 1" 4 1 ProjectPageHeaderTest
+page_expect "ProjectPageHeaderTest with Failures: 1" 6 1 ProjectPageHeaderTest
 
 page_fixture "$work/plistchild" "" "" listchild
 page_run "$work/plistchild"
-page_expect "ProjectPageListTest testcase with a child element" 4 1 ProjectPageListTest
+page_expect "ProjectPageListTest testcase with a child element" 6 1 ProjectPageListTest
+
+page_fixture "$work/pnooverride" ProjectPageOverrideTest "" "" ""
+page_run "$work/pnooverride"
+page_expect "page report without the ProjectPageOverrideTest line" 6 1 ProjectPageOverrideTest
+
+page_fixture "$work/pagentfail" "" "" "" AgentControlHireTest
+page_run "$work/pagentfail"
+page_expect "AgentControlHireTest testcase with a failure child" 6 1 AgentControlHireTest
 
 # 17-24. d23_check on a named testcase (S8r5-A): a passing testcase with captured output passes; a failure, error or skipped child does not
 dcn=0
