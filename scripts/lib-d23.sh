@@ -50,3 +50,65 @@ d23_report_lines() {
         fail "D23 $pkg: the connection does not stay up while the chat view is closed: $why (ChatCoreLifetimeTest)"
     fi
 }
+
+# d23_plans_check <status answer text> <record file> <sprint name>
+# Prints the reason and returns 1 unless the status answer carries fileState with exactly the value 'plans folder' (plain, or escaped
+# with a backslash before each quote as in a JSON text field) and the record file exists and names the sprint.
+d23_plans_check() {
+    local st="$1" record="$2" sprint="$3"
+    if ! printf '%s' "$st" | grep -Eq '\\?"fileState\\?":\\?"plans folder\\?"'; then
+        echo "the status answer does not say fileState is exactly plans folder"
+        return 1
+    fi
+    if [ ! -f "$record" ]; then
+        echo "no record file $record"
+        return 1
+    fi
+    if ! grep -Eq "\"$sprint\"" "$record"; then
+        echo "$record does not name the sprint $sprint"
+        return 1
+    fi
+    return 0
+}
+
+# d23_page_lines <pkg> <tests_out> <surefire_dir>
+# Line per D23 item read from the Maven report: items 2, 3, 4 (the empty page), 5 (the audit row) and 6 (the stage mark), each
+# through d23_check on its one test class. Then the NOT RUN lines of the items with no passing test (never ok, never fail).
+d23_page_lines() {
+    local pkg="$1" tests_out="$2" sd="$3" why
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageImportTest 1 theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne)"; then
+        ok "D23 $pkg: the import wizard lists the sprints of a plans folder and imports one (ProjectPageImportTest)"
+    else
+        fail "D23 $pkg: the import wizard lists the sprints of a plans folder and imports one is not shown: $why (ProjectPageImportTest)"
+    fi
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageListTest 1 aListLongerThanTheViewScrollsToItsLastRow)"; then
+        ok "D23 $pkg: a list longer than the view scrolls to its last row (ProjectPageListTest)"
+    else
+        fail "D23 $pkg: a list longer than the view scrolls to its last row is not shown: $why (ProjectPageListTest)"
+    fi
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageHeaderTest 1 theEmptyPageShowsItsTextAndButtons)"; then
+        ok "D23 $pkg: the empty page shows its text and buttons (ProjectPageHeaderTest)"
+    else
+        fail "D23 $pkg: the empty page shows its text and buttons is not shown: $why (ProjectPageHeaderTest)"
+    fi
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageAuditTest 1 theAuditRowOfAPhaseSaysNotAudited)"; then
+        ok "D23 $pkg: the audit row of a phase says not audited (ProjectPageAuditTest)"
+    else
+        fail "D23 $pkg: the audit row of a phase says not audited is not shown: $why (ProjectPageAuditTest)"
+    fi
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageMarkTest 1 aClickOnTheStageMarkBoxMarksTheStageInThePageAndTheRecordAndASecondClickTakesItOff)"; then
+        ok "D23 $pkg: a mark set in Eclipse reaches the engine as its channel (ProjectPageMarkTest)"
+    else
+        fail "D23 $pkg: a mark set in Eclipse reaches the engine as its channel is not shown: $why (ProjectPageMarkTest)"
+    fi
+    d23_not_run "$pkg" "item 5, the override from the view" "the project-page override test is open: the page cannot read a record that holds a showstopper"
+    d23_not_run "$pkg" "item 4, the header states 'no plans folder yet', 'record changed outside' and 'saved, not pushed'" "not reachable in a started engine"
+    d23_not_run "$pkg" "item 7" "off by his word: no shared plans folder, per workspace"
+    d23_not_run "$pkg" "item 8, Agent Control shows a running hire under its lead" "open: a delivered hire event does not draw"
+    d23_not_run "$pkg" "S6.3, the profile page" "deferred, ledger row 28k-D23-2"
+}
+
+# d23_not_run <pkg> <item> <reason>: prints the line; it is neither an ok nor a fail
+d23_not_run() {
+    echo "NOT RUN D23 $1: $2: $3"
+}

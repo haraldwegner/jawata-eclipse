@@ -50,15 +50,17 @@ command -v xvfb-run >/dev/null || { echo "xvfb-run is not installed"; exit 2; }
 # The engine's promises run first (plan §5, the E2E gate): a promise once added is never removed, and the
 # plug-in's promises stand on the engine's. JAWATA_MCP names the engine checkout; its dist must be built.
 engine="${JAWATA_MCP:-$here/../jawata-mcp}"
+if [ -n "${JAWATA_E2E_D23_ONLY:-}" ]; then echo "skipped by JAWATA_E2E_D23_ONLY: the engine's promises ($engine/build/28k-e2e.sh)"; else
 echo "engine promises ($engine/build/28k-e2e.sh)"
 if (cd "$engine" && bash build/28k-e2e.sh); then
     ok "the engine's promises hold (its own lines above)"
 else
     fail "the engine's promises: $engine/build/28k-e2e.sh failed (its own lines above)"
 fi
+fi
 
 fetch() {  # $1 package → path of the verified archive
-    local name="eclipse-$1-2026-09-R-linux-gtk-x86_64.tar.gz" dir="$work/dl-$1"
+    local name="eclipse-$1-2026-09-R-linux-gtk-x86_64.tar.gz" dir="${JAWATA_E2E_ECLIPSE_WORK:-$work}/dl-$1"
     mkdir -p "$dir"
     if [ ! -f "$dir/$name" ]; then
         curl -sSfL -o "$dir/$name.part" "$epp/$name" && mv "$dir/$name.part" "$dir/$name" || return 1
@@ -264,6 +266,7 @@ bash "$here/scripts/build-screens-page.sh" > "$work/build-screens-page.out" 2>&1
 # and its node checks: the adapter against the port, and the shipped page free of the studio, Tauri and VS Code
 bash "$here/scripts/test-build-screens-page.sh" > "$work/test-build-screens-page.out" 2>&1 && ok "the screens page: adapter and shipped-page checks pass" || { fail "test-build-screens-page.sh: $(tail -2 "$work/test-build-screens-page.out" | tr '\n' ' ')"; }
 . "$here/scripts/lib-bundles.sh"
+. "$here/scripts/lib-d23.sh"
 # The released dist's files by symbolic name: the same bundle must be the same bytes, not merely some released file.
 declare -A released
 # (with JAWATA_ENGINE_DIST the files are the local dist's, which scripts/fetch-engine.sh took the engine from)
@@ -299,10 +302,10 @@ else
     fail "the commit hook is not installed (scripts/install-hooks.sh) or its test fails (scripts/test-commit-hook.sh)"
 fi
 
-for pkg in java rcp; do
+for pkg in ${JAWATA_E2E_PACKAGES:-java rcp}; do
     echo "P13 $pkg package"
     archive="$(fetch "$pkg")" || { fail "P13 $pkg: download or checksum failed"; continue; }
-    run="$work/run-$pkg"
+    run="${JAWATA_E2E_ECLIPSE_WORK:-$work}/run-$pkg"
     rm -rf "$run" && mkdir -p "$run"
     tar -xzf "$archive" -C "$run" || { fail "P13 $pkg: could not unpack $archive"; continue; }
     eclipse="$run/eclipse"
@@ -491,17 +494,25 @@ for pkg in java rcp; do
     else
         fail "D6 $pkg: Eclipse's log in the test run: ${noise:-(the tests did not run in this download)}; log: $log"
     fi
+    if [ -n "${JAWATA_E2E_D23_ONLY:-}" ]; then echo "skipped by JAWATA_E2E_D23_ONLY: P16 and P20 for $pkg"; else
     p16 "$pkg" "$eclipse" "$run"
     p20 "$pkg" "$eclipse" "$run"
+    fi
+    d23_report_lines "$pkg" "$tests_out" "$here/tests/org.jawata.eclipse.tests/target/surefire-reports"
+    d23_page_lines "$pkg" "$tests_out" "$here/tests/org.jawata.eclipse.tests/target/surefire-reports"
+    plans_out="$(bash "$here/scripts/plans-folder-check.sh" "$eclipse" "$run/plans-folder" 2>&1)"; plans_rc=$?
+    if [ "$plans_rc" = 0 ]; then ok "D23 $pkg: a plans folder chosen in the workspace reaches the engine's record, project-control.json is written in it (${plans_out#plans-folder-check: ok })"; else fail "D23 $pkg: ${plans_out:-the plans folder check printed nothing}"; fi
     # P24 (plan Stage 24, Stage 23's open gate): a REAL restart of this Eclipse keeps the chat where it was. scripts/restart-check.sh opens
     # the chat in the middle, closes Eclipse, starts it again on the same workspace and looks at the screen. Not part of it: the last
     # conversation reopening (that needs a real agent, plan 21.15).
+    if [ -n "${JAWATA_E2E_D23_ONLY:-}" ]; then echo "skipped by JAWATA_E2E_D23_ONLY: restart-check.sh and first-run-check.sh for $pkg"; else
     restart_out="$(bash "$here/scripts/restart-check.sh" "$eclipse" "$run/restart" 2>&1)"; restart_rc=$?
     if [ "$restart_rc" = 0 ]; then ok "P24 $pkg: ${restart_out#restart-check: ok }"; else fail "P24 $pkg: ${restart_out:-the restart check printed nothing}"; fi
     # and the first-run question is really on screen the first time the chat is opened, its first button is kept, and a stored choice does
     # not ask again (scripts/first-run-check.sh)
     firstrun_out="$(bash "$here/scripts/first-run-check.sh" "$eclipse" "$run/first-run" 2>&1)"; firstrun_rc=$?
     if [ "$firstrun_rc" = 0 ]; then ok "P24 $pkg: ${firstrun_out#first-run-check: ok }"; else fail "P24 $pkg: ${firstrun_out:-the first-run check printed nothing}"; fi
+    fi
 done
 
 echo

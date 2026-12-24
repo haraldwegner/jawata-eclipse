@@ -103,6 +103,99 @@ make_case "$work/noxml" "$good_pmv"$'\n'"$good_ccl" "" "no-pmv-xml"
 run_case "$work/noxml"
 expect "missing ProjectManagerViewTest xml" fail ok
 
+# 6-11. d23_plans_check: the status answer's fileState and the record file that names the sprint
+good_status='{"result":{"data":{"fileState":"plans folder"}}}'
+no_folder_status='{"result":{"data":{"fileState":"engine folder: no plans folder handed over"}}}'
+escaped_status='{\"result\":{\"data\":{\"fileState\":\"plans folder\"}}}'
+mkdir -p "$work/plans"
+printf '%s' '{"format":2,"sprints":[{"name":"alpha"}]}' > "$work/plans/project-control.json"
+printf '%s' '{"format":2,"sprints":[]}' > "$work/plans/empty.json"
+
+# $1 label, $2 the status answer text, $3 the record file, $4 the return code wanted (0 passes, 1 fails)
+plans_case() {
+    local label="$1" status="$2" record="$3" want="$4" why rc
+    why="$(source "$lib"; d23_plans_check "$status" "$record" alpha)"; rc=$?
+    if [ "$rc" = "$want" ]; then
+        echo "  ok    $label: rc $rc"
+    else
+        echo "  FAIL  $label: rc $rc (want $want) $why"
+        failures=$((failures + 1))
+    fi
+}
+
+plans_case "fileState plans folder and a record naming alpha" "$good_status" "$work/plans/project-control.json" 0
+plans_case "fileState is the no-folder state" "$no_folder_status" "$work/plans/project-control.json" 1
+plans_case "empty status answer" "" "$work/plans/project-control.json" 1
+plans_case "good status, missing record file" "$good_status" "$work/plans/missing.json" 1
+plans_case "good status, record does not name alpha" "$good_status" "$work/plans/empty.json" 1
+plans_case "escaped good status, record naming alpha" "$escaped_status" "$work/plans/project-control.json" 0
+
+# 12-16. d23_page_lines: the five item classes, one test each; d23_not_run lines never count as ok or fail
+page_classes=(ProjectPageImportTest ProjectPageListTest ProjectPageHeaderTest ProjectPageAuditTest ProjectPageMarkTest)
+page_methods=(theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne aListLongerThanTheViewScrollsToItsLastRow theEmptyPageShowsItsTextAndButtons theAuditRowOfAPhaseSaysNotAudited aClickOnTheStageMarkBoxMarksTheStageInThePageAndTheRecordAndASecondClickTakesItOff)
+
+# $1 folder, $2 the class to leave out (or empty), $3 "headerfail" (the header class reports Failures: 1), $4 "listchild" (the list testcase has a child)
+page_fixture() {
+    local dir="$1" omit="$2" hf="$3" lc="$4" i c m fl child tc
+    mkdir -p "$dir/surefire"
+    : > "$dir/tests.out"
+    for i in 0 1 2 3 4; do
+        c="${page_classes[$i]}"; m="${page_methods[$i]}"
+        [ "$c" = "$omit" ] && continue
+        fl=0; [ "$c" = ProjectPageHeaderTest ] && [ -n "$hf" ] && fl=1
+        child=""; [ "$c" = ProjectPageListTest ] && [ -n "$lc" ] && child=1
+        printf 'Tests run: 1, Failures: %s, Errors: 0, Skipped: 0, Time elapsed: 1.0 s - in org.jawata.eclipse.tests.%s\n' "$fl" "$c" >> "$dir/tests.out"
+        if [ -n "$child" ]; then
+            tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"><skipped/></testcase>"
+        else
+            tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"/>"
+        fi
+        printf '<testsuite name="org.jawata.eclipse.tests.%s" tests="1" failures="%s" errors="0">\n  %s\n</testsuite>\n' "$c" "$fl" "$tc" > "$dir/surefire/TEST-org.jawata.eclipse.tests.$c.xml"
+    done
+}
+
+# $1 label, $2 ok calls wanted, $3 fail calls wanted, $4 a class the one fail must name (or empty)
+page_expect() {
+    local label="$1" wok="$2" wfail="$3" named="$4" nok nf notrun bad
+    nok=${#oks[@]}; nf=${#fails[@]}
+    notrun="$(grep -c '^NOT RUN D23 java' "$work/page.out" || true)"
+    bad="$(printf '%s\n' "${oks[@]+"${oks[@]}"}" "${fails[@]+"${fails[@]}"}" | grep -c 'NOT RUN' || true)"
+    local named_ok=yes
+    if [ -n "$named" ]; then
+        printf '%s\n' "${fails[@]+"${fails[@]}"}" | grep -q "$named" || named_ok=no
+    fi
+    if [ "$nok" = "$wok" ] && [ "$nf" = "$wfail" ] && [ "$notrun" = 5 ] && [ "$bad" = 0 ] && [ "$named_ok" = yes ]; then
+        echo "  ok    $label: ok $nok, fail $nf, NOT RUN $notrun"
+    else
+        echo "  FAIL  $label: ok $nok (want $wok), fail $nf (want $wfail), NOT RUN $notrun (want 5), NOT RUN in ok or fail $bad, names $named_ok"
+        failures=$((failures + 1))
+    fi
+}
+
+# runs d23_page_lines over the fixture folder $1 with a fresh ok and fail record
+page_run() {
+    oks=(); fails=()
+    # shellcheck source=/dev/null
+    source "$lib"
+    d23_page_lines java "$1/tests.out" "$1/surefire" > "$work/page.out"
+}
+
+page_fixture "$work/pgood" "" "" ""
+page_run "$work/pgood"
+page_expect "good page report: five items, no fail, five NOT RUN lines" 5 0 ""
+
+page_fixture "$work/pnomark" ProjectPageMarkTest "" ""
+page_run "$work/pnomark"
+page_expect "page report without the ProjectPageMarkTest line" 4 1 ProjectPageMarkTest
+
+page_fixture "$work/pheaderfail" "" headerfail ""
+page_run "$work/pheaderfail"
+page_expect "ProjectPageHeaderTest with Failures: 1" 4 1 ProjectPageHeaderTest
+
+page_fixture "$work/plistchild" "" "" listchild
+page_run "$work/plistchild"
+page_expect "ProjectPageListTest testcase with a child element" 4 1 ProjectPageListTest
+
 if [ "$failures" -gt 0 ]; then
     echo "test-lib-d23: $failures case(s) wrong"
     exit 1
