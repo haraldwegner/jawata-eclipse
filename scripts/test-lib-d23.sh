@@ -136,7 +136,7 @@ page_methods=(theImportWizardListsTheSprintsOfTheFixturePlansFolderAndImportsOne
 
 # $1 folder, $2 the class to leave out (or empty), $3 "headerfail" (the header class reports Failures: 1), $4 "listchild" (the list testcase has a child)
 page_fixture() {
-    local dir="$1" omit="$2" hf="$3" lc="$4" fc="${5:-}" i c m fl child tc
+    local dir="$1" omit="$2" hf="$3" lc="$4" fc="${5:-}" nosecond="${6:-}" i c m fl child tc n second tc2
     mkdir -p "$dir/surefire"
     : > "$dir/tests.out"
     for i in 0 1 2 3 4 5 6; do
@@ -144,7 +144,12 @@ page_fixture() {
         [ "$c" = "$omit" ] && continue
         fl=0; [ "$c" = ProjectPageHeaderTest ] && [ -n "$hf" ] && fl=1
         child=""; [ "$c" = ProjectPageListTest ] && [ -n "$lc" ] && child=1
-        printf 'Tests run: 1, Failures: %s, Errors: 0, Skipped: 0, Time elapsed: 1.0 s - in org.jawata.eclipse.tests.%s\n' "$fl" "$c" >> "$dir/tests.out"
+        # ProjectPageOverrideTest holds two tests since 64aaad5: the second is the no-phase spec step showstopper
+        n=1; second=""; tc2=""
+        if [ "$c" = ProjectPageOverrideTest ]; then
+            n=2; second=theOverrideOfASpecStepShowstopperWithNoPhaseIsOfferedAndStandsInTheRecord
+        fi
+        printf 'Tests run: %s, Failures: %s, Errors: 0, Skipped: 0, Time elapsed: 1.0 s - in org.jawata.eclipse.tests.%s\n' "$n" "$fl" "$c" >> "$dir/tests.out"
         if [ -n "$fc" ] && [ "$c" = "$fc" ]; then
             tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"><failure message=\"x\">y</failure></testcase>"
         elif [ -n "$child" ]; then
@@ -152,7 +157,11 @@ page_fixture() {
         else
             tc="<testcase name=\"$m\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"/>"
         fi
-        printf '<testsuite name="org.jawata.eclipse.tests.%s" tests="1" failures="%s" errors="0">\n  %s\n</testsuite>\n' "$c" "$fl" "$tc" > "$dir/surefire/TEST-org.jawata.eclipse.tests.$c.xml"
+        if [ -n "$second" ] && [ -z "$nosecond" ]; then
+            tc2="
+  <testcase name=\"$second\" classname=\"org.jawata.eclipse.tests.$c\" time=\"0.1\"/>"
+        fi
+        printf '<testsuite name="org.jawata.eclipse.tests.%s" tests="%s" failures="%s" errors="0">\n  %s%s\n</testsuite>\n' "$c" "$n" "$fl" "$tc" "$tc2" > "$dir/surefire/TEST-org.jawata.eclipse.tests.$c.xml"
     done
 }
 
@@ -184,27 +193,31 @@ page_run() {
 
 page_fixture "$work/pgood" "" "" ""
 page_run "$work/pgood"
-page_expect "good page report: seven items, no fail, three NOT RUN lines" 7 0 ""
+page_expect "good page report: eight items, no fail, three NOT RUN lines" 8 0 ""
+
+page_fixture "$work/pnosecond" "" "" "" "" nosecond
+page_run "$work/pnosecond"
+page_expect "ProjectPageOverrideTest with the second testcase missing (tests.out still says 2)" 7 1 ProjectPageOverrideTest
 
 page_fixture "$work/pnomark" ProjectPageMarkTest "" ""
 page_run "$work/pnomark"
-page_expect "page report without the ProjectPageMarkTest line" 6 1 ProjectPageMarkTest
+page_expect "page report without the ProjectPageMarkTest line" 7 1 ProjectPageMarkTest
 
 page_fixture "$work/pheaderfail" "" headerfail ""
 page_run "$work/pheaderfail"
-page_expect "ProjectPageHeaderTest with Failures: 1" 6 1 ProjectPageHeaderTest
+page_expect "ProjectPageHeaderTest with Failures: 1" 7 1 ProjectPageHeaderTest
 
 page_fixture "$work/plistchild" "" "" listchild
 page_run "$work/plistchild"
-page_expect "ProjectPageListTest testcase with a child element" 6 1 ProjectPageListTest
+page_expect "ProjectPageListTest testcase with a child element" 7 1 ProjectPageListTest
 
 page_fixture "$work/pnooverride" ProjectPageOverrideTest "" "" ""
 page_run "$work/pnooverride"
-page_expect "page report without the ProjectPageOverrideTest line" 6 1 ProjectPageOverrideTest
+page_expect "page report without the ProjectPageOverrideTest line" 6 2 ProjectPageOverrideTest
 
 page_fixture "$work/pagentfail" "" "" "" AgentControlHireTest
 page_run "$work/pagentfail"
-page_expect "AgentControlHireTest testcase with a failure child" 6 1 AgentControlHireTest
+page_expect "AgentControlHireTest testcase with a failure child" 7 1 AgentControlHireTest
 
 # 17-24. d23_check on a named testcase (S8r5-A): a passing testcase with captured output passes; a failure, error or skipped child does not
 dcn=0

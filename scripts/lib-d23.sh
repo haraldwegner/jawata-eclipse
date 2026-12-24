@@ -116,10 +116,15 @@ d23_page_lines() {
     else
         fail "D23 $pkg: a mark set in Eclipse reaches the engine as its channel is not shown: $why (ProjectPageMarkTest)"
     fi
-    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageOverrideTest 1 theOverrideOfAShowstopperIsOfferedAsItsChoiceAndStandsInTheRecord)"; then
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageOverrideTest 2 theOverrideOfAShowstopperIsOfferedAsItsChoiceAndStandsInTheRecord)"; then
         ok "D23 $pkg: the override of a showstopper is offered as his choice and stands in the record (ProjectPageOverrideTest)"
     else
         fail "D23 $pkg: the override of a showstopper offered as his choice and standing in the record is not shown: $why (ProjectPageOverrideTest)"
+    fi
+    if why="$(d23_check "$tests_out" "$sd" org.jawata.eclipse.tests.ProjectPageOverrideTest 2 theOverrideOfASpecStepShowstopperWithNoPhaseIsOfferedAndStandsInTheRecord)"; then
+        ok "D23 $pkg: the override of a showstopper of a spec step with no phase is offered as his choice and stands in the record (ProjectPageOverrideTest)"
+    else
+        fail "D23 $pkg: a showstopper of a spec step with no phase offered as his choice and standing in the record is not shown: $why (ProjectPageOverrideTest)"
     fi
     d23_not_run "$pkg" "item 4, the header states 'no plans folder yet', 'record changed outside' and 'saved, not pushed'" "not reachable in a started engine"
     d23_not_run "$pkg" "item 7" "off by his word: no shared plans folder, per workspace"
