@@ -14,6 +14,7 @@ import org.eclipse.swt.widgets.Composite;
 import org.eclipse.swt.widgets.Control;
 import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Shell;
+import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PartInitException;
 import org.eclipse.ui.PlatformUI;
 import org.junit.jupiter.api.AfterEach;
@@ -57,8 +58,19 @@ public class AgentControlHireTest {
 
     @AfterEach
     public void closeTheHarness() throws Exception {
-        if (harness != null) {
-            harness.close();
+        try {
+            boolean stillOpen = UiThread.call(() -> {
+                IWorkbenchPage page = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
+                if (page.findViewReference(AGENTS_VIEW) != null) {
+                    page.hideView(page.findViewReference(AGENTS_VIEW));
+                }
+                return page.findViewReference(AGENTS_VIEW) != null;
+            });
+            assertTrue(!stillOpen, "the Agent Control view is still open after the test");
+        } finally {
+            if (harness != null) {
+                harness.close();
+            }
         }
     }
 
