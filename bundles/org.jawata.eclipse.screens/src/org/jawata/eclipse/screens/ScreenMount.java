@@ -25,7 +25,7 @@ final class ScreenMount {
     private ScreenMount(Composite parent, String screen, Screen answers, Predicate<String> ask) {
         calls = new ScreenCalls(answers, message -> host.deliver(message), () -> ScreenTheme.of(host.control()), ask);
         host = new ScreensHost(parent, ScreenPages.urlOf(screen), calls);
-        Runnable stopWatching = ScreenTheme.watch(host.control().getDisplay(), () -> host.deliver(ScreenTheme.changed(host.control())));
+        Runnable stopWatching = ScreenTheme.watch(host.control(), () -> host.deliver(ScreenTheme.changed(host.control())));
         host.control().addDisposeListener(event -> {
             stopWatching.run();
             calls.close();

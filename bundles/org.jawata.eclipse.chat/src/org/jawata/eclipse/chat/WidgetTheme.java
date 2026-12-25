@@ -47,10 +47,28 @@ public final class WidgetTheme implements Function<ChatTheme.Value, String> {
      * @return the stylesheet, as text
      */
     static String css(Composite surface) {
+        return ChatTheme.css(reader(surface));
+    }
+
+    /**
+     * The reader of Eclipse's theme values for a surface. Each value is read from the surface and the widgets it sits on; the probe
+     * widgets are made only for the values that need them (the list and the field) and disposed at once.
+     *
+     * @param surface the composite whose colours and font are the theme
+     * @return the value of each theme key, as text
+     */
+    public static Function<ChatTheme.Value, String> reader(Composite surface) {
+        return value -> switch (value) {
+            case LIST_BACKGROUND, FIELD_BACKGROUND, FIELD_FOREGROUND -> probed(surface, value);
+            default -> new WidgetTheme(surface, null, null).apply(value);
+        };
+    }
+
+    private static String probed(Composite surface, ChatTheme.Value value) {
         Shell probe = new Shell(surface.getDisplay(), SWT.NO_TRIM);
         try {
             Composite holder = new Composite(probe, SWT.NONE);
-            return ChatTheme.css(new WidgetTheme(surface, new Text(holder, SWT.BORDER), new Tree(holder, SWT.NONE)));
+            return new WidgetTheme(surface, new Text(holder, SWT.BORDER), new Tree(holder, SWT.NONE)).apply(value);
         } finally {
             probe.dispose();
         }
@@ -96,7 +114,7 @@ public final class WidgetTheme implements Function<ChatTheme.Value, String> {
      * @param color the colour
      * @return its CSS text
      */
-    public static String hex(Color color) {
+    static String hex(Color color) {
         return hex(color.getRGB());
     }
 
