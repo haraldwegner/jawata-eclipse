@@ -36,8 +36,20 @@ public final class ChoosePlansFolderHandler extends AbstractHandler {
         /** @return the folder the person picked, or empty when the dialog was cancelled */
         Optional<String> pick(String title, Optional<String> startAt);
 
+        /**
+         * Shows the refusal text under the title; called when the picked folder is refused.
+         *
+         * @param title the dialog title
+         * @param text the refusal text shown to the person
+         */
         void showError(String title, String text);
 
+        /**
+         * Shows the confirmation text under the title; called after the picked folder is stored.
+         *
+         * @param title the dialog title
+         * @param text the confirmation text shown to the person
+         */
         void showInformation(String title, String text);
     }
 

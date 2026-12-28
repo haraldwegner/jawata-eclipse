@@ -12,6 +12,7 @@ import org.eclipse.core.runtime.IConfigurationElement;
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.ui.IWorkbenchPage;
 import org.eclipse.ui.PlatformUI;
+import org.jawata.eclipse.chat.ChatCore;
 import org.jawata.eclipse.chat.ChatView;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,10 @@ public class ProjectManagerViewTest {
             }
             if (page.findViewReference(ChatView.ID) != null) {
                 page.hideView(page.findViewReference(ChatView.ID));
+            }
+            // jawata-author: the test's after-method ends the core it made: no jawata tool writes a method body
+            if (ChatCore.isRunning()) {
+                ChatCore.get().shutdown();
             }
             return null;
         });

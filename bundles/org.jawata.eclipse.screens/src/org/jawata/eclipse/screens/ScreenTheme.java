@@ -1,15 +1,15 @@
 package org.jawata.eclipse.screens;
 
-import org.eclipse.jface.resource.JFaceResources;
+import java.util.Map;
+
 import org.eclipse.jface.util.IPropertyChangeListener;
 import org.eclipse.swt.SWT;
-import org.eclipse.swt.graphics.Color;
-import org.eclipse.swt.graphics.FontData;
 import org.eclipse.swt.widgets.Composite;
-import org.eclipse.swt.widgets.Display;
 import org.eclipse.swt.widgets.Listener;
 import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.themes.IThemeManager;
+import org.jawata.eclipse.chat.ChatTheme;
+import org.jawata.eclipse.chat.WidgetTheme;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -18,6 +18,14 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 final class ScreenTheme {
 
     private static final ObjectMapper JSON = new ObjectMapper();
+
+    /** The screen's theme keys and the chat's theme value each one is read from; the accent is the selection colour, as the chat's is. */
+    private static final Map<String, ChatTheme.Value> THEME = Map.of(
+            "background", ChatTheme.Value.BACKGROUND,
+            "foreground", ChatTheme.Value.FOREGROUND,
+            "accent", ChatTheme.Value.SELECTION_BACKGROUND,
+            "font", ChatTheme.Value.DEFAULT_FONT,
+            "fontSize", ChatTheme.Value.FONT_SIZE);
 
     private ScreenTheme() {
     }
@@ -43,28 +51,26 @@ final class ScreenTheme {
     }
 
     private static ObjectNode values(Composite surface) {
-        Color background = surface.getBackground();
-        boolean dark = (background.getRed() * 299 + background.getGreen() * 587 + background.getBlue() * 114) / 1000 < 128;
-        FontData font = JFaceResources.getDefaultFont().getFontData()[0];
-        // the accent is the selection colour, the chat's accent too, so ticked boxes and focus follow the workbench's theme
-        return JSON.createObjectNode().put("theme", dark ? "dark" : "light").put("background", hex(background)).put("foreground", hex(surface.getForeground()))
-            .put("accent", hex(surface.getDisplay().getSystemColor(SWT.COLOR_LIST_SELECTION)))
-            .put("font", "'" + font.getName().replace("'", "").replace("\"", "") + "', sans-serif").put("fontSize", font.getHeight() + "pt");
-    }
-
-    /** A colour as the chat writes it, so the chat and the screens read Eclipse's colours one way. */
-    private static String hex(Color color) {
-        return org.jawata.eclipse.chat.WidgetTheme.hex(color);
+        var read = WidgetTheme.reader(surface);
+        String background = read.apply(ChatTheme.Value.BACKGROUND);
+        int red = Integer.parseInt(background.substring(1, 3), 16);
+        int green = Integer.parseInt(background.substring(3, 5), 16);
+        int blue = Integer.parseInt(background.substring(5, 7), 16);
+        boolean dark = (red * 299 + green * 587 + blue * 114) / 1000 < 128;
+        ObjectNode values = JSON.createObjectNode().put("theme", dark ? "dark" : "light");
+        THEME.forEach((key, value) -> values.put(key, read.apply(value)));
+        return values;
     }
 
     /**
      * Follows the workbench theme and the system's settings.
      *
-     * @param display where to listen
+     * @param surface the composite the screen is shown on, whose display is listened to
      * @param changed told each time either changes
      * @return what stops the following
      */
-    static Runnable watch(Display display, Runnable changed) {
+    static Runnable watch(Composite surface, Runnable changed) {
+        var display = surface.getDisplay();
         IPropertyChangeListener themeChanged = event -> changed.run();
         Listener settings = event -> changed.run();
         display.addListener(SWT.Settings, settings);

@@ -107,6 +107,14 @@ public final class WorkbenchDialogs implements ChatDialogs {
     }
 
     @Override
+    public void endAllProgress() {
+        for (CountDownLatch finished : work.values()) {
+            finished.countDown();
+        }
+        work.clear();
+    }
+
+    @Override
     public void info(String message) {
         onUserInterface(() -> statusLine.accept(message));
     }

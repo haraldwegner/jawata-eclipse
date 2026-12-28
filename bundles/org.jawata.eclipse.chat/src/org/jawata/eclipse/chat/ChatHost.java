@@ -441,6 +441,7 @@ public final class ChatHost implements AgentRelay.Listener, AutoCloseable {
         }
         stopWatching.run();
         stopWatchingTheme.run();
+        dialogs.endAllProgress();
         relay.close();
     }
 }
