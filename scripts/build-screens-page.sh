@@ -51,16 +51,18 @@ fi
 react_version="$(node -p "require('$chat/node_modules/react/package.json').version")" || die "no React in $chat/node_modules"
 mkdir -p "$scratch/pack"
 rm -f "$scratch"/pack/*.tgz
+(cd "$chat" && npm run build --workspace @jawata/screens-port > "$scratch/tsc-port.log" 2>&1) || { tail -20 "$scratch/tsc-port.log" >&2; die "building @jawata/screens-port failed"; }
 (cd "$chat" && npm run build --workspace @jawata/screens > "$scratch/tsc.log" 2>&1) || { tail -20 "$scratch/tsc.log" >&2; die "building @jawata/screens failed"; }
 (cd "$chat" && npm pack --workspace @jawata/screens --pack-destination "$scratch/pack" > "$scratch/pack.log" 2>&1) || { tail -20 "$scratch/pack.log" >&2; die "packing @jawata/screens failed"; }
-tarball="$(ls "$scratch"/pack/*.tgz)"
+(cd "$chat" && npm pack --workspace @jawata/screens-port --pack-destination "$scratch/pack" > "$scratch/pack-port.log" 2>&1) || { tail -20 "$scratch/pack-port.log" >&2; die "packing @jawata/screens-port failed"; }
+tarballs="$(ls "$scratch"/pack/*.tgz | tr '\n' ' ')"
 
 # 3. the scratch folder: the tarball and the bundler; reinstalled only when either changed
-stamp="$(sha256sum "$tarball" | cut -d' ' -f1) react@$react_version webpack@$webpack_version webpack-cli@$webpack_cli_version"
+stamp="$(cat $tarballs | sha256sum | cut -d' ' -f1) react@$react_version webpack@$webpack_version webpack-cli@$webpack_cli_version"
 if [ ! -d "$scratch/node_modules/webpack" ] || [ "$(cat "$scratch/install.stamp" 2>/dev/null)" != "$stamp" ]; then
     rm -rf "$scratch/node_modules" "$scratch/package-lock.json" "$scratch/install.stamp"
     printf '{ "name": "jawata-screens-page-scratch", "private": true, "version": "0.0.0" }\n' > "$scratch/package.json"
-    (cd "$scratch" && npm install --no-audit --no-fund --save-exact "$tarball" "react@$react_version" "react-dom@$react_version" "webpack@$webpack_version" "webpack-cli@$webpack_cli_version" > install.log 2>&1) \
+    (cd "$scratch" && npm install --no-audit --no-fund --save-exact $tarballs "react@$react_version" "react-dom@$react_version" "webpack@$webpack_version" "webpack-cli@$webpack_cli_version" > install.log 2>&1) \
         || { tail -20 "$scratch/install.log" >&2; die "npm install in $scratch failed (full log: $scratch/install.log)"; }
     echo "$stamp" > "$scratch/install.stamp"
 fi
