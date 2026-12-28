@@ -36,9 +36,10 @@ public class ProjectPageHeaderTest {
         harness.awaitElement("[data-role=empty-start]");
 
         assertEquals("", harness.text("[data-role=header-line]"), "a valid record with no sprint has an empty header line");
-        assertTrue(harness.text("[data-role=empty-start]").startsWith("No sprints yet."),
-            "the empty page says no sprints yet; it shows: " + harness.text("[data-role=empty-start]"));
-        assertEquals(1, harness.count("[data-role=empty-start] [data-role=import-existing]"), "the import button is on the empty page");
+        assertTrue(harness.text("[data-role=empty-start]").startsWith("This workspace has no project plan yet."),
+            "the empty page says there is no project plan yet; it shows: " + harness.text("[data-role=empty-start]"));
+        assertEquals(1, harness.count("[data-role=empty-start] [data-role=set-up-project]"), "the set-up button is on the empty page");
+        assertEquals(0, harness.count("[data-role=empty-start] [data-role=import-existing]"), "the empty page holds no import button (ruling 16)");
         assertEquals(1, harness.count("[data-role=empty-start] [data-role=new-startup-document]"),
             "the new start-up document button is on the empty page");
     }

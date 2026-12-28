@@ -24,7 +24,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public class ProjectPageMarkTest {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final String STAGE_MARK = "section[data-role=sprint][data-sprint=\"29a\"] [data-role=stage-row][data-stage-id=\"1.1\"] [data-role=mark]";
+    private static final String STAGE_ROW = "section[data-role=sprint][data-sprint=\"29a\"] [data-role=stage-row][data-stage-id=\"1.1\"]";
 
     private ProjectPageHarness harness;
 
@@ -40,25 +40,32 @@ public class ProjectPageMarkTest {
         Path plans = createPlans();
         harness = ProjectPageHarness.open(plans);
         harness.awaitElement("[data-role=header-line]");
-        harness.awaitElement(STAGE_MARK);
-        assertEquals(false, harness.evaluate("document.querySelector('" + STAGE_MARK + "').checked"), "the stage starts unmarked");
+        harness.awaitElement(STAGE_ROW);
+        assertEquals(0, harness.count(STAGE_ROW + " [data-role=mark-state]"), "the stage starts unmarked");
 
-        harness.click(STAGE_MARK);
-        awaitPageChecked(true);
+        markFromTheStageMenu("mark-entry");
+        awaitPageMarked(true);
         awaitRecordMark(plans, true);
-        assertEquals(true, harness.evaluate("document.querySelector('" + STAGE_MARK + "').checked"), "the page shows the stage marked");
+        assertEquals(1, harness.count(STAGE_ROW + " [data-role=mark-state]"), "the page shows the stage marked");
         assertTrue(recordMark(plans), "the engine's record holds the mark of stage 1.1 of sprint 29a");
 
-        harness.click(STAGE_MARK);
-        awaitPageChecked(false);
+        markFromTheStageMenu("unmark-entry");
+        awaitPageMarked(false);
         awaitRecordMark(plans, false);
-        assertEquals(false, harness.evaluate("document.querySelector('" + STAGE_MARK + "').checked"), "the page shows the stage unmarked again");
+        assertEquals(0, harness.count(STAGE_ROW + " [data-role=mark-state]"), "the page shows the stage unmarked again");
         assertTrue(!recordMark(plans), "after the second click the engine's record no longer holds the mark");
     }
 
-    private void awaitPageChecked(boolean expected) throws InterruptedException {
+    /** Opens the stage's menu and clicks the entry of that role (the menu draws only when open). */
+    private void markFromTheStageMenu(String entryRole) throws InterruptedException {
+        harness.click(STAGE_ROW + " [data-role=stage-more]");
+        harness.awaitElement(STAGE_ROW + " [data-role=" + entryRole + "]");
+        harness.click(STAGE_ROW + " [data-role=" + entryRole + "]");
+    }
+
+    private void awaitPageMarked(boolean expected) throws InterruptedException {
         long deadline = System.currentTimeMillis() + 60_000L;
-        while (!Boolean.valueOf(expected).equals(harness.evaluate("document.querySelector('" + STAGE_MARK + "').checked"))) {
+        while ((harness.count(STAGE_ROW + " [data-role=mark-state]") > 0) != expected) {
             if (System.currentTimeMillis() >= deadline) {
                 throw new AssertionError("within sixty seconds: the page to show the stage mark " + expected);
             }

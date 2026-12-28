@@ -210,11 +210,15 @@ final class ProjectPageHarness implements AutoCloseable {
         return found;
     }
 
-    /** Clicks one of the buttons of the found sprint of that name. */
-    void clickInFoundSprint(String name, String buttonRole) {
+    /** Opens the menu of the found sprint of that name, then clicks the button of that role in it (the menu draws only when open). */
+    void clickInFoundSprint(String name, String buttonRole) throws InterruptedException {
         evaluate("(function () { const f = [...document.querySelectorAll('[data-role=found-sprint]')].find(function (e) {"
             + " const first = e.querySelector('span'); return first && first.textContent.trim() === " + quote(name) + "; });"
             + " if (!f) { throw new Error(" + quote("no found sprint " + name) + "); }"
+            + " f.querySelector(\"[data-role=found-more]\").click(); return true; })()");
+        awaitElement("[data-role=found-sprint] [data-role=" + buttonRole + "]");
+        evaluate("(function () { const f = [...document.querySelectorAll('[data-role=found-sprint]')].find(function (e) {"
+            + " const first = e.querySelector('span'); return first && first.textContent.trim() === " + quote(name) + "; });"
             + " f.querySelector(" + quote("[data-role=" + buttonRole + "]") + ").click(); return true; })()");
     }
 
