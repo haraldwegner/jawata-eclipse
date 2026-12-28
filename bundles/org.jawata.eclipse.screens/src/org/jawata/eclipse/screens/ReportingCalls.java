@@ -30,6 +30,8 @@ public final class ReportingCalls implements Screen {
 
     private final BiFunction<String, String, String> engine;
     private final Duration deadline;
+    /** The name the resolution status shows for the workspace. */
+    private final String workspace;
     /** Touched while holding this object's lock. */
     private CompletableFuture<JsonNode> reading;
     /** When the reading above was started; touched while holding this object's lock. */
@@ -51,14 +53,27 @@ public final class ReportingCalls implements Screen {
      * @param deadline how long a reading or a change of the switch may take
      */
     public ReportingCalls(BiFunction<String, String, String> engine, Duration deadline) {
+        this(engine, deadline, "Eclipse workspace");
+    }
+
+    /**
+     * Reporting's calls, each allowed the given time, with the workspace named as the resolution status shows it.
+     *
+     * @param engine    runs one tool, given and answering JSON text
+     * @param deadline  how long a reading or a change of the switch may take
+     * @param workspace the name the resolution status shows for the workspace
+     */
+    public ReportingCalls(BiFunction<String, String, String> engine, Duration deadline, String workspace) {
         this.engine = engine;
         this.deadline = deadline;
+        this.workspace = workspace;
     }
 
     @Override
     public Map<String, ScreenCall> calls() {
         return Map.of("fieldStatus", new ScreenCall(deadline, args -> lastReading()),
-            "fieldSetSilence", new ScreenCall(deadline, args -> setSilence(switched(args))));
+            "fieldSetSilence", new ScreenCall(deadline, args -> setSilence(switched(args))),
+            "resolutionStatus", new ScreenCall(deadline, args -> ResolutionRows.read(engine, workspace)));
     }
 
     @Override

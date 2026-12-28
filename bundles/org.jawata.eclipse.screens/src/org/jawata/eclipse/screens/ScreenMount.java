@@ -1,5 +1,6 @@
 package org.jawata.eclipse.screens;
 
+import java.time.Duration;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -16,11 +17,27 @@ final class ScreenMount {
 
     /** What each screen a view shows answers, by name; a screen of the Preferences dialog is built by its page, which holds its changes. */
     private static final Map<String, Function<ScreenDialogs, Screen>> VIEWS = Map.of(
-        "reporting", dialogs -> new ReportingCalls(EngineCalls::call),
+        "reporting", dialogs -> new ReportingCalls(EngineCalls::call, Duration.ofSeconds(30), workspaceName()),
         "memory", dialogs -> new MemoryCalls(EngineCalls::call, () -> EngineCalls.storeSetting().orElse("shared"), dialogs));
 
     private final ScreenCalls calls;
     private ScreensHost host;
+
+    /**
+     * The workspace's name as the resolution status shows it: the last segment of the workspace's location, or the plain name when there is
+     * no location.
+     *
+     * @return the name, never empty
+     */
+    static String workspaceName() {
+        var location = org.eclipse.core.runtime.Platform.getInstanceLocation();
+        if (location == null || location.getURL() == null) {
+            return "Eclipse workspace";
+        }
+        String path = location.getURL().getPath().replaceAll("/+$", "");
+        String name = path.substring(path.lastIndexOf('/') + 1);
+        return name.isEmpty() ? "Eclipse workspace" : name;
+    }
 
     private ScreenMount(Composite parent, String screen, Screen answers, Predicate<String> ask) {
         calls = new ScreenCalls(answers, message -> host.deliver(message), () -> ScreenTheme.of(host.control()), ask);

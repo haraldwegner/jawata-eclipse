@@ -10,17 +10,15 @@
 
 /** The calls of the port this host answers today. A call in neither list is a mistake the node test names. */
 export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'experienceVerb', 'openDialog', 'saveDialog', 'seatsView', 'seatChange',
-  'workflowView', 'brainsStatus', 'brainProbe', 'conversationBrains', 'conversationModels', 'theme'];
+  'workflowView', 'brainsStatus', 'brainProbe', 'conversationBrains', 'conversationModels', 'brainConnect', 'seatConfigSave', 'seatConfigApply', 'resolutionStatus', 'theme'];
 
 /** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
 export const NOT_YET = [
-  // owner engine (ledger row 28l-arch-11: not built in this version)
-  'brainConnect', 'seatConfigSave', 'seatConfigApply',
   // owner host
   'readDocument', 'writeDocument', 'version', 'startupProblem', 'setAutostartOnBoot', 'getQuitPromptContext', 'performQuitAction', 'editorTheme',
   'adapterInstall', 'ideUpdate', 'studioInstall',
   // owner manager
-  'updateSettings', 'resolutionStatus', 'getDashboard', 'addProject', 'setProjectWorkspace', 'renameWorkspace', 'setWorkspaceMaxHeap',
+  'updateSettings', 'getDashboard', 'addProject', 'setProjectWorkspace', 'renameWorkspace', 'setWorkspaceMaxHeap',
   'setWorkspacePlansFolder', 'setWorkspaceDebuggable', 'deleteWorkspace', 'renameProject', 'deleteProject', 'startAllRuntimes', 'stopAllRuntimes',
   'reloadAllRuntimes', 'startWorkspaces', 'fleetStartRunning', 'deleteAllProjects', 'discoverWorkspaceProjects', 'scanFolderForProjects',
   'importWorkspaceProjects', 'permissionsView', 'savePermissions', 'redetectMcpClientPaths', 'downloadOrUpdateJawata', 'startRuntime',
@@ -73,6 +71,12 @@ export function createEclipsePort(bridge) {
     // the brains the chat runs on, and the models one brain's own session offers: asked only when the person opens the choice
     conversationBrains: () => ask('conversationBrains', {}),
     conversationModels: (brain) => ask('conversationModels', { brain }),
+    // the engine's login command for one brain; Eclipse keeps no saved seat configurations, so save and apply answer a refusal in words
+    brainConnect: (brain) => ask('brainConnect', { brain }),
+    seatConfigSave: (name) => ask('seatConfigSave', { name }),
+    seatConfigApply: (name) => ask('seatConfigApply', { name }),
+    // the dependency state of the workspace's projects: one row, or engine not running
+    resolutionStatus: () => ask('resolutionStatus', {}),
     openDialog: (options) => ask('openDialog', { options }),
     saveDialog: (options) => ask('saveDialog', { options }),
     theme() {

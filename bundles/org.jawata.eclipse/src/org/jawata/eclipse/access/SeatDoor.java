@@ -100,6 +100,15 @@ public interface SeatDoor {
     String brains();
 
     /**
+     * One brain of the engine's list, found by its id; it starts no program.
+     *
+     * @param brain the brain's id
+     * @return {@code {id, loginCommand}} as JSON text
+     * @throws IllegalArgumentException when no brain of the engine's list has that id
+     */
+    String brainConnect(String brain);
+
+    /**
      * A one-word run through a brain; it costs a real run on the person's account and can take two minutes.
      *
      * @param brain the brain's name

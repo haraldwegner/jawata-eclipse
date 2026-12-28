@@ -55,4 +55,10 @@
             category="org.jawata.eclipse.preferences.jawata"
             class="org.jawata.eclipse.screens.ScreenPreferencePage:workflow"/>
    </extension>
+   <!-- Sprint 28k D24: the jawata item in the status bar (green, amber with the count, or grey); the location is the workbench's own status line -->
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="toolbar:org.eclipse.ui.trim.status">
+         <control class="org.jawata.eclipse.screens.EngineStatusItem"/>
+      </menuContribution>
+   </extension>
 </plugin>

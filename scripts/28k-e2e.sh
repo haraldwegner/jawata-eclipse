@@ -479,6 +479,13 @@ for pkg in ${JAWATA_E2E_PACKAGES:-java rcp}; do
         "Tests run: 5, Failures: 0, Errors: 0"*) ok "P23 $pkg: the chat asks its page to reopen the last conversation when the person wants that, keeps the conversation a prompt, load or resume belongs to, and the preference page saves both choices (${lastconv%%,*})" ;;
         *) fail "P23 $pkg: the last-conversation tests did not pass in this download (${lastconv:-they did not run})" ;;
     esac
+    # D24 (spec 28k-eclipse D24 (2)): the jawata item in the status bar: green when the engine runs and every project's dependencies resolve, another
+    # colour with the count when some do not, grey when the engine is down; its mouseover names the projects; a click opens Reporting (EngineStatusItemTest, 9 tests).
+    statusitem="$(grep -h 'Tests run:.*in org.jawata.eclipse.tests.EngineStatusItemTest$' "$tests_out" | head -1)"
+    case "$statusitem" in
+        "Tests run: 9, Failures: 0, Errors: 0"*) ok "D24 $pkg: the jawata status-bar item is green when the engine runs and every project resolves, shows another colour with the count when a dependency does not resolve, is grey with the engine stopped, names the projects in its mouseover and opens Reporting on a click (${statusitem%%,*})" ;;
+        *) fail "D24 $pkg: the status-bar item tests did not pass in this download (${statusitem:-they did not run})" ;;
+    esac
     # D6's route subclasses WikiText's editor and registers nothing for .md: Eclipse's log in that test run carries no rejected
     # registration and no exception thrown from jawata's code (a WikiText release changing the editor class shows up here).
     log="$here/tests/org.jawata.eclipse.tests/target/work/data/.metadata/.log"

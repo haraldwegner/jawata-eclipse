@@ -70,6 +70,14 @@ public class SeatsCallsTest {
         }
 
         @Override
+        public String brainConnect(String brain) {
+            if (!brain.equals("codex")) {
+                throw new IllegalArgumentException("the engine does not know a brain called " + brain);
+            }
+            return "{\"id\":\"codex\",\"loginCommand\":\"codex login\"}";
+        }
+
+        @Override
         public String probe(String brain, String model) {
             return "{\"brain\":\"" + brain + "\",\"ok\":true}";
         }
@@ -155,5 +163,62 @@ public class SeatsCallsTest {
         assertFalse(refused.path("ok").asBoolean(), refused.toString());
         assertEquals(refusal, refused.path("error").asText());
         assertEquals(Map.of(SeatDoor.WORKFLOW, "developer=pm,worker"), workflow.held(), "nothing was held");
+    }
+
+    /** The brain the Seats page connects to is answered from the engine's own list: its id and its login command. */
+    @Test
+    public void brainConnectAnswersTheBrainTheEngineKnowsWithItsLoginCommand() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+
+        JsonNode connect = ask(seats, "brainConnect", "{\"brain\":\"codex\"}");
+
+        assertEquals("codex", connect.path("value").path("id").asText(), connect.toString());
+        assertEquals("codex login", connect.path("value").path("loginCommand").asText(), connect.toString());
+    }
+
+    @Test
+    public void brainConnectRefusesABrainTheEngineDoesNotKnow() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+
+        JsonNode refused = ask(seats, "brainConnect", "{\"brain\":\"nobody\"}");
+
+        assertFalse(refused.path("ok").asBoolean(), refused.toString());
+        assertEquals("the engine does not know a brain called nobody", refused.path("error").asText());
+    }
+
+    /** Eclipse keeps no saved seat configurations, so saving one is refused in words and holds nothing. */
+    @Test
+    public void seatConfigSaveIsRefusedInWordsAndHoldsNothing() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+        Map<String, String> before = seats.held();
+
+        JsonNode refused = ask(seats, "seatConfigSave", "{}");
+
+        assertFalse(refused.path("ok").asBoolean(), refused.toString());
+        assertEquals("Eclipse keeps no saved seat configurations: the Seats page writes the seats to this workspace's Preferences when you press Apply.",
+            refused.path("error").asText());
+        assertEquals(before, seats.held(), "nothing was held");
+    }
+
+    @Test
+    public void seatConfigApplyIsRefusedInWordsAndHoldsNothing() throws Exception {
+        SeatsCalls seats = new SeatsCalls(door, false);
+        Map<String, String> before = seats.held();
+
+        JsonNode refused = ask(seats, "seatConfigApply", "{}");
+
+        assertFalse(refused.path("ok").asBoolean(), refused.toString());
+        assertEquals("Eclipse keeps no saved seat configurations: the Seats page writes the seats to this workspace's Preferences when you press Apply.",
+            refused.path("error").asText());
+        assertEquals(before, seats.held(), "nothing was held");
+    }
+
+    /** Both pages list the three calls, so a page answers them whichever it is. */
+    @Test
+    public void theThreeSeatConfigCallsAreListedOnTheSeatsPageAndTheWorkflowPage() {
+        List<String> three = List.of("brainConnect", "seatConfigSave", "seatConfigApply");
+
+        assertTrue(new SeatsCalls(door, false).calls().keySet().containsAll(three), "the Seats page names all three");
+        assertTrue(new SeatsCalls(door, true).calls().keySet().containsAll(three), "the Workflow page names all three");
     }
 }

@@ -117,6 +117,16 @@ final class EngineSeatDoor implements SeatDoor {
     }
 
     @Override
+    public String brainConnect(String brain) {
+        for (SeatSettings.Brain found : engine().brains()) {
+            if (found.id().equals(brain)) {
+                return JSON.createObjectNode().put("id", found.id()).put("loginCommand", found.loginCommand()).toString();
+            }
+        }
+        throw new IllegalArgumentException("the engine does not know a brain called " + brain);
+    }
+
+    @Override
     public String probe(String brain, String model) {
         SeatSettings.Probe probe = engine().probe(brain, model);
         ObjectNode answer = JSON.createObjectNode().put("brain", probe.brain()).put("ok", probe.ok()).put("answer", probe.answer().orElse(null))

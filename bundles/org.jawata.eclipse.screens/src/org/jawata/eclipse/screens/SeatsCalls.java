@@ -55,7 +55,16 @@ public final class SeatsCalls implements Screen {
             "brainProbe", new ScreenCall(PROBE, args -> tree(door.probe(args.path("brain").asText(),
                 args.path("model").isTextual() && !args.path("model").asText().isBlank() ? args.path("model").asText() : null))),
             "conversationBrains", new ScreenCall(READING, args -> tree(door.conversationBrains())),
-            "conversationModels", new ScreenCall(MODELS, args -> tree(door.conversationModels(args.path("brain").asText()))));
+            "conversationModels", new ScreenCall(MODELS, args -> tree(door.conversationModels(args.path("brain").asText()))),
+            "brainConnect", new ScreenCall(READING, args -> tree(door.brainConnect(args.path("brain").asText()))),
+            "seatConfigSave", new ScreenCall(READING, args -> refuseSavedConfigurations()),
+            "seatConfigApply", new ScreenCall(READING, args -> refuseSavedConfigurations()));
+    }
+
+    /** Eclipse keeps no saved seat configurations: its Seats page writes the seats to the workspace's Preferences when the person presses Apply. */
+    private static JsonNode refuseSavedConfigurations() {
+        throw new IllegalArgumentException("Eclipse keeps no saved seat configurations: the Seats page writes the seats to this workspace's "
+            + "Preferences when you press Apply.");
     }
 
     /** What Apply writes: this page's own settings as the person left them. */

@@ -214,4 +214,63 @@ public class ScreenCallsTest {
         assertTrue(reading.path("why").asText().startsWith("a recall took "), reading.toString());
         assertEquals(1200, reading.path("slowAboveMillis").asInt(), "and above what it counts as slow");
     }
+
+    private static final String TWO_RESOLVED = "{\"success\":true,\"data\":{\"workspace\":{\"healthy\":true,\"warning\":null,\"projects\":["
+        + "{\"projectKey\":\"alpha\",\"projectPath\":\"/w/alpha\",\"unresolvedDependencyCount\":0,\"healthy\":true,\"problem\":null,\"remedy\":null},"
+        + "{\"projectKey\":\"beta\",\"projectPath\":\"/w/beta\",\"unresolvedDependencyCount\":0,\"healthy\":true,\"problem\":null,\"remedy\":null}]}}}";
+    private static final String ONE_UNRESOLVED = "{\"success\":true,\"data\":{\"workspace\":{\"healthy\":true,\"warning\":null,\"projects\":["
+        + "{\"projectKey\":\"alpha\",\"projectPath\":\"/w/alpha\",\"unresolvedDependencyCount\":3,\"healthy\":true,\"problem\":null,\"remedy\":null}]}}}";
+    private static final String NOT_RUNNING = "{\"success\":false,\"error\":{\"code\":\"ENGINE_NOT_RUNNING\",\"message\":\"The engine inside Eclipse is not running.\"}}";
+    private static final String NO_WORKSPACE = "{\"success\":true,\"data\":{}}";
+
+    /** Asks the Reporting screen's resolutionStatus call, over a fake engine that answers every tool with the given text. */
+    private static JsonNode resolutionFrom(String engineAnswer) {
+        org.jawata.eclipse.screens.ScreenCall call = new org.jawata.eclipse.screens.ReportingCalls((tool, arguments) -> engineAnswer)
+            .calls().get("resolutionStatus");
+        assertTrue(call != null, "resolutionStatus is a named call of the Reporting screen");
+        return call.answer().apply(JSON.createObjectNode());
+    }
+
+    @Test
+    public void aRunningEngineGivesOneRowForItsWorkspace() {
+        JsonNode rows = resolutionFrom(TWO_RESOLVED);
+
+        assertTrue(rows.isArray() && rows.size() == 1, "a list of one row, not " + rows);
+        JsonNode row = rows.get(0);
+        assertTrue(row.path("reachable").asBoolean(), row.toString());
+        assertTrue(row.path("healthy").asBoolean(), row.toString());
+        assertEquals(2, row.path("projects").size(), "both projects of the workspace");
+        assertEquals(0, row.path("projects").get(0).path("unresolved").asInt());
+        assertEquals(0, row.path("projects").get(1).path("unresolved").asInt());
+    }
+
+    @Test
+    public void aProjectsUnresolvedDependenciesAreCountedInItsRow() {
+        JsonNode rows = resolutionFrom(ONE_UNRESOLVED);
+
+        assertEquals(3, rows.get(0).path("projects").get(0).path("unresolved").asInt());
+    }
+
+    @Test
+    public void aStoppedEngineGivesOneRowSayingEngineNotRunning() {
+        JsonNode rows = resolutionFrom(NOT_RUNNING);
+
+        assertTrue(rows.isArray() && rows.size() == 1, "a list of one row, not " + rows);
+        JsonNode row = rows.get(0);
+        assertFalse(row.path("reachable").asBoolean(), row.toString());
+        assertFalse(row.path("healthy").asBoolean(), row.toString());
+        assertEquals("engine not running", row.path("warning").asText());
+        assertEquals(0, row.path("projects").size(), "no projects are known while the engine is down");
+    }
+
+    @Test
+    public void aRunningEngineWithNoWorkspaceGivesOneEmptyHealthyRow() {
+        JsonNode rows = resolutionFrom(NO_WORKSPACE);
+
+        assertTrue(rows.isArray() && rows.size() == 1, "a list of one row, not " + rows);
+        JsonNode row = rows.get(0);
+        assertTrue(row.path("reachable").asBoolean(), row.toString());
+        assertTrue(row.path("healthy").asBoolean(), row.toString());
+        assertEquals(0, row.path("projects").size(), "a workspace with zero projects");
+    }
 }
