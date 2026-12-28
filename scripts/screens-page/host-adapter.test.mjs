@@ -49,7 +49,7 @@ test('a call declared not yet says so and sends nothing', async () => {
 
 test('the theme is answered at once and given to the page', () => {
   const { port } = createEclipsePort(fakeBridge());
-  assert.equal(PORT_CALLS.theme, 'at-once');
+  assert.equal(PORT_CALLS.theme.kind, 'at-once');
   assert.equal(port.theme(), 'dark', 'a value, not a promise');
   assert.equal(root.dataset.theme, 'dark');
   assert.equal(root.style.props['--screen-background'], '#111111');
@@ -58,7 +58,7 @@ test('the theme is answered at once and given to the page', () => {
 test('a call classified as a promise crosses with a ticket and ends with the answer for that ticket', async () => {
   const bridge = fakeBridge();
   const { port, receive } = createEclipsePort(bridge);
-  assert.equal(PORT_CALLS.fieldStatus, 'promise');
+  assert.equal(PORT_CALLS.fieldStatus.kind, 'promise');
   const first = port.fieldStatus();
   const second = port.fieldSetSilence(true);
   const [one, two] = bridge.sent;

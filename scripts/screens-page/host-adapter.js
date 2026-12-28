@@ -13,7 +13,21 @@ export const ANSWERED = ['fieldStatus', 'fieldSetSilence', 'knowledgeStatus', 'e
   'workflowView', 'brainsStatus', 'brainProbe', 'conversationBrains', 'conversationModels', 'theme'];
 
 /** The calls of the port this host does not answer yet: each stage that brings a screen moves its calls to ANSWERED. */
-export const NOT_YET = ['updateSettings', 'resolutionStatus', 'version'];
+export const NOT_YET = [
+  // owner engine (ledger row 28l-arch-11: not built in this version)
+  'brainConnect', 'seatConfigSave', 'seatConfigApply',
+  // owner host
+  'readDocument', 'writeDocument', 'version', 'startupProblem', 'setAutostartOnBoot', 'getQuitPromptContext', 'performQuitAction', 'editorTheme',
+  'adapterInstall', 'ideUpdate', 'studioInstall',
+  // owner manager
+  'updateSettings', 'resolutionStatus', 'getDashboard', 'addProject', 'setProjectWorkspace', 'renameWorkspace', 'setWorkspaceMaxHeap',
+  'setWorkspacePlansFolder', 'setWorkspaceDebuggable', 'deleteWorkspace', 'renameProject', 'deleteProject', 'startAllRuntimes', 'stopAllRuntimes',
+  'reloadAllRuntimes', 'startWorkspaces', 'fleetStartRunning', 'deleteAllProjects', 'discoverWorkspaceProjects', 'scanFolderForProjects',
+  'importWorkspaceProjects', 'permissionsView', 'savePermissions', 'redetectMcpClientPaths', 'downloadOrUpdateJawata', 'startRuntime',
+  'stopRuntime', 'getRuntimeStatus', 'getServicesInventory', 'cleanLogs', 'cleanWorkspaces', 'cleanGeneratedData', 'probeServices',
+  'deployToAgents', 'deploySeats', 'workspaceReadability', 'eclipseWorkspaces', 'forgetEclipseWorkspace', 'engineVersions',
+  'editorUpdatePrompts', 'answerEditorUpdate', 'javaStatus', 'licenseStatus', 'languageVerticals', 'clangdCheck',
+];
 
 /** Applies the host's theme to the page; the screens' stylesheet reads these names. */
 function applyTheme(theme) {
