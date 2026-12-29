@@ -63,7 +63,7 @@ import org.jawata.spi.lang.LanguageProvider;
 import org.jawata.spi.lang.LoadedWorkspace;
 import org.jawata.spi.lang.ProviderContext;
 import org.jawata.spi.lang.SymbolAnchors;
-import org.jawata.spi.lang.TestRuntime;
+import org.jawata.spi.lang.JvmTestRuntime;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
@@ -460,8 +460,8 @@ public class EclipseHostContractTest {
         }
 
         @Override
-        protected TestRuntime runtime() {
-            return java.rig.provider.tests(java.rig.context).orElseThrow();
+        protected JvmTestRuntime runtime() {
+            return (JvmTestRuntime) java.rig.provider.tests(java.rig.context).orElseThrow();
         }
     }
 }
