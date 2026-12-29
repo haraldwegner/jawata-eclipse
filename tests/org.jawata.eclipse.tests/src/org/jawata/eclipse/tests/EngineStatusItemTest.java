@@ -17,6 +17,7 @@ import org.eclipse.ui.IViewPart;
 import org.eclipse.ui.PlatformUI;
 import org.jawata.eclipse.screens.EngineLight;
 import org.jawata.eclipse.screens.EngineStatusItem;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -190,5 +191,20 @@ public class EngineStatusItemTest {
         IViewPart view = ui(() -> PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage().findView(REPORTING_VIEW));
 
         assertNotNull(view, "the Reporting view is open in the active page");
+    }
+
+    /** Closes the Reporting view if a test left it open, so that no later class of this test JVM finds it in the window. */
+    @AfterEach
+    public void closeTheReportingView() {
+        ui(() -> {
+            if (PlatformUI.getWorkbench().getActiveWorkbenchWindow() != null) {
+                var page = PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage();
+                IViewPart view = page == null ? null : page.findView(REPORTING_VIEW);
+                if (view != null) {
+                    page.hideView(view);
+                }
+            }
+            return null;
+        });
     }
 }
