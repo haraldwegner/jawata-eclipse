@@ -36,7 +36,9 @@ import com.fasterxml.jackson.databind.JsonNode;
  * workspace's own preference files byte for byte as they were (spec D2: the engine reads what Eclipse already knows and does not
  * write to it). The three are the projects' on-disk shapes: the build-tool and PDE natures are put on a project only when this
  * Eclipse has them, so a run in a download that carries m2e, Buildship and PDE exercises the real ones and the run in Tycho's own
- * test runtime exercises the same files without the natures. {@link #naturesHere} says which it was.
+ * test runtime exercises the same files without the natures. {@link #naturesHere} says which it was. The workspace's runtime settings
+ * leave out one file, {@code org.eclipse.mylyn.context.core.prefs}, which the Mylyn context bundle writes in the background (see
+ * {@link #snapshot}).
  */
 public class ReadOnlyToolRunTest {
 
@@ -118,7 +120,10 @@ public class ReadOnlyToolRunTest {
             + !naturesOf(PDE).isEmpty();
     }
 
-    /** Every file the engine must not touch, with its content hash: the settings of each project, and the workspace's own. */
+    /**
+     * Every file the engine must not touch, with its content hash: the settings of each project, and the workspace's own. The one
+     * name left out is {@code org.eclipse.mylyn.context.core.prefs}, a preference file the Mylyn context bundle writes in the background.
+     */
     static Map<String, String> snapshot(List<IProject> projects) throws Exception {
         Map<String, String> files = new TreeMap<>();
         for (IProject project : projects) {
@@ -129,6 +134,8 @@ public class ReadOnlyToolRunTest {
         }
         Path workspace = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath();
         hashAll(files, workspace, workspace.resolve(".metadata/.plugins/org.eclipse.core.runtime/.settings"));
+        // the Mylyn context bundle writes this one preference file in the background, not a tool run; no jawata tool writes it, so it is the only name left out
+        files.remove(workspace.getFileName() + "/.metadata/.plugins/org.eclipse.core.runtime/.settings/org.eclipse.mylyn.context.core.prefs");
         return files;
     }
 
@@ -200,6 +207,49 @@ public class ReadOnlyToolRunTest {
             write(projects.get(0), ".settings/org.eclipse.m2e.core.prefs", "activeProfiles=changed\neclipse.preferences.version=1\n");
             assertFalse(before.equals(snapshot(projects)), "the snapshot did not notice a changed settings file");
         } finally {
+            WorkspaceProjects.deleteQuietly(projects.toArray(IProject[]::new));
+        }
+    }
+
+    /**
+     * A background write by a platform bundle to its own preference file in the workspace's runtime settings folder is not a
+     * tool run's change, so the snapshot ignores that one file; a write of any other file into the same folder is still seen.
+     */
+    @Test
+    public void aPlatformPreferenceWriteBetweenTheSnapshotsIsNotAToolRunChange() throws Exception {
+        List<IProject> projects = List.of(maven(), gradle(), plugin());
+        Path settings = ResourcesPlugin.getWorkspace().getRoot().getLocation().toFile().toPath()
+            .resolve(".metadata/.plugins/org.eclipse.core.runtime/.settings");
+        Path mylyn = settings.resolve("org.eclipse.mylyn.context.core.prefs");
+        Path control = settings.resolve("org.jawata.fixture.control.prefs");
+        byte[] original = Files.exists(mylyn) ? Files.readAllBytes(mylyn) : null;
+        try {
+            Map<String, String> before = snapshot(projects);
+            org.eclipse.core.runtime.jobs.Job write = new org.eclipse.core.runtime.jobs.Job("platform preference write") {
+                @Override
+                protected org.eclipse.core.runtime.IStatus run(org.eclipse.core.runtime.IProgressMonitor monitor) {
+                    try {
+                        Files.createDirectories(settings);
+                        Files.writeString(mylyn, "nanos=" + System.nanoTime() + "\n");
+                        return org.eclipse.core.runtime.Status.OK_STATUS;
+                    } catch (Exception e) {
+                        return org.eclipse.core.runtime.Status.error("the preference write failed", e);
+                    }
+                }
+            };
+            write.schedule();
+            write.join();
+            assertEquals(before, snapshot(projects), "a platform preference write of the Mylyn context file counted as a tool run change");
+
+            Files.writeString(control, "nanos=" + System.nanoTime() + "\n");
+            assertFalse(before.equals(snapshot(projects)), "a write of another file into the same settings folder was not seen");
+        } finally {
+            if (original == null) {
+                Files.deleteIfExists(mylyn);
+            } else {
+                Files.write(mylyn, original);
+            }
+            Files.deleteIfExists(control);
             WorkspaceProjects.deleteQuietly(projects.toArray(IProject[]::new));
         }
     }
