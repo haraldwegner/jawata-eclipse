@@ -90,7 +90,7 @@ public class SeatsPagesTest {
      */
     @Test
     public void theSeatCountsAreNotShown() throws Exception {
-        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        Browser page = open(SEATS, "seats", "architect (/architect)");
         String text = ScreenPageProbe.script(page, "return document.body.textContent + ' ' + [...document.querySelectorAll('[title]')].map(e => e.title).join(' ')");
         for (String studioWords : java.util.List.of("hired by other seats", "you type ·", "narrow engineering role", "Open a row for when")) {
             assertTrue(!text.contains(studioWords), "T2, the seat counts, is not on the page: \"" + studioWords + "\" is");
@@ -99,7 +99,7 @@ public class SeatsPagesTest {
 
     @Test
     public void aSwitchWaitsForApplyAndTheEngineThenRefusesTheSeat() throws Exception {
-        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        Browser page = open(SEATS, "seats", "architect (/architect)");
         untick(page, "architect");
         Await.found("the row to show the seat off", () -> when(rowClass(page, "architect").contains("seat-off")));
         assertNull(preferences.get("jawata.seats.off", null), "the change is held by the page, not written before Apply");
@@ -113,7 +113,7 @@ public class SeatsPagesTest {
 
     @Test
     public void cancelLeavesThePreferencesAsTheyWere() throws Exception {
-        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        Browser page = open(SEATS, "seats", "architect (/architect)");
         untick(page, "architect");
         Await.found("the row to show the seat off", () -> when(rowClass(page, "architect").contains("seat-off")));
 
@@ -126,7 +126,7 @@ public class SeatsPagesTest {
     public void resetTakesTheSeatsPreferencesBack() throws Exception {
         preferences.put("jawata.seats.off", "architect");
         preferences.flush();
-        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        Browser page = open(SEATS, "seats", "architect (/architect)");
         assertTrue(rowClass(page, "architect").contains("seat-off"), "the stored switch is shown");
 
         ScreenPageProbe.script(page, "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('architect '));"
@@ -203,7 +203,7 @@ public class SeatsPagesTest {
 
     @Test
     public void aBrainAppliedOnThePageIsTheOneTheEngineGivesTheSeat() throws Exception {
-        Browser page = open(SEATS, "seats", "architect (/refactor)");
+        Browser page = open(SEATS, "seats", "architect (/architect)");
         send(page, "architect", "{setting: 'brain', brain: 'codex', model: null}");
         applyUntil("jawata.seats.brains", "architect=codex");
 
@@ -233,7 +233,7 @@ public class SeatsPagesTest {
             preferences.put("jawata.agent.hireBrains", registry.toString());
             preferences.flush();
 
-            Browser page = open(SEATS, "seats", "architect (/refactor)");
+            Browser page = open(SEATS, "seats", "architect (/architect)");
             String options = "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('main'));"
                 + " const list = row && row.querySelector('select'); return list ? [...list.options].map(o => o.textContent).join('|') : 'none'";
             String before = Await.found("main's brain list", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> !text.equals("none")));
