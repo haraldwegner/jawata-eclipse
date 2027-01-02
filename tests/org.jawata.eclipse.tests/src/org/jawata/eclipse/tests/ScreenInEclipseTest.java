@@ -125,21 +125,32 @@ public class ScreenInEclipseTest {
             return null;
         });
         Thread.sleep(500);
+        // TEMPORARY diagnostic (Eclipse 0.1.1 release, passes here, fails on GitHub): which widget SWT hands the key to, and whether the page sees a keydown at all
+        List<String> swtKeys = new java.util.concurrent.CopyOnWriteArrayList<>();
+        org.eclipse.swt.widgets.Listener keyFilter = event -> swtKeys.add(String.valueOf(event.widget));
+        String[] posted = new String[2];
         UiThread.call(() -> {
             Display display = page.getDisplay();
+            display.addFilter(SWT.KeyDown, keyFilter);
+            browser.execute("window.__keys = []; document.addEventListener('keydown', e => window.__keys.push(e.key + '@' + (document.activeElement && document.activeElement.id)), true);");
             Event key = new Event();
             key.type = SWT.KeyDown;
             key.character = 'a';
             key.keyCode = 'a';
-            display.post(key);
+            posted[0] = String.valueOf(display.post(key));
             key = new Event();
             key.type = SWT.KeyUp;
             key.character = 'a';
             key.keyCode = 'a';
-            display.post(key);
+            posted[1] = String.valueOf(display.post(key));
             return null;
         });
         boolean typed = Await.until(() -> "a".equals(UiThread.call(() -> browser.evaluate("return document.getElementById('field').value;"))));
+        UiThread.call(() -> { page.getDisplay().removeFilter(SWT.KeyDown, keyFilter); return null; });
+        System.out.println("M0-DIAG: " + where + " post down/up " + posted[0] + "/" + posted[1] + ", SWT KeyDown went to " + swtKeys
+            + ", page keydowns " + UiThread.call(() -> browser.evaluate("return JSON.stringify(window.__keys || null);"))
+            + ", the page's shell is the active shell " + UiThread.call(() -> page.getDisplay().getActiveShell() == page.getShell())
+            + ", shells " + UiThread.call(() -> java.util.Arrays.toString(page.getDisplay().getShells())));
         String state = UiThread.call(() -> "focus control " + page.getDisplay().getFocusControl() + ", page has focus " + browser.evaluate("return document.hasFocus();")
             + ", field holds '" + browser.evaluate("return document.getElementById('field').value;") + "'");
         System.out.println("M0: " + where + " typing: " + typed + ", " + state);

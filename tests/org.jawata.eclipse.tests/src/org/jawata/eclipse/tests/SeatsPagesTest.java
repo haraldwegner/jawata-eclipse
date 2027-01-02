@@ -243,7 +243,10 @@ public class SeatsPagesTest {
             ScreenPageProbe.script(page, "const row = [...document.querySelectorAll('.seat-line')].find(line => line.querySelector('.seat-name').textContent.startsWith('main'));"
                 + " row.querySelector('details').open = true; row.closest('section').scrollIntoView(); return 1");
             String after = Await.found("the models of main's brain", () -> Optional.of(ScreenPageProbe.script(page, options)).filter(text -> text.contains("Sonnet Stand-in")));
-            assertTrue(after.contains("— its default model|") && after.contains("— Opus Stand-in|") && !after.contains("— Default"),
+            // each entry may end in the brain's login note, e.g. " (connection not checkable)" on a machine without Claude Code; the models are what is asked here
+            java.util.List<String> entries = java.util.Arrays.stream(after.split("\\|")).map(entry -> entry.replaceFirst(" \\((not connected|connection not checkable)\\)$", "")).toList();
+            assertTrue(entries.stream().anyMatch(entry -> entry.endsWith("— its default model")) && entries.stream().anyMatch(entry -> entry.endsWith("— Opus Stand-in"))
+                && entries.stream().noneMatch(entry -> entry.endsWith("— Default")),
                 "the brain's own default first, then each model its session offers, less the default's own entry: " + after);
 
             // and a picture of main's row opened, as the page shows it, for the ux look; the dialog's width is what the page made it
