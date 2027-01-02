@@ -119,40 +119,41 @@ public class ScreenInEclipseTest {
     private static void assertTakesTyping(ChatPage page, String where) throws InterruptedException {
         Browser browser = UiThread.call(() -> StubScreen.browserOf(page));
         UiThread.call(() -> {
+            // the pointer goes onto the page first, as a person's hand would: on a display with no window manager (GitHub's) a pressed key goes
+            // to the window under the pointer, and another window left at the screen's centre took the key from the view (dry run #14: Eclipse got no key)
+            Point centre = browser.toDisplay(browser.getSize().x / 2, browser.getSize().y / 2);
+            Event move = new Event();
+            move.type = SWT.MouseMove;
+            move.x = centre.x;
+            move.y = centre.y;
+            page.getDisplay().post(move);
             page.getShell().forceActive();
             browser.setFocus();
             browser.execute("document.getElementById('field').focus();");
             return null;
         });
         Thread.sleep(500);
-        // TEMPORARY diagnostic (Eclipse 0.1.1 release, passes here, fails on GitHub): which widget SWT hands the key to, and whether the page sees a keydown at all
-        List<String> swtKeys = new java.util.concurrent.CopyOnWriteArrayList<>();
-        org.eclipse.swt.widgets.Listener keyFilter = event -> swtKeys.add(String.valueOf(event.widget));
-        String[] posted = new String[2];
+        List<String> keysEclipseGot = new java.util.concurrent.CopyOnWriteArrayList<>();
+        org.eclipse.swt.widgets.Listener keyFilter = event -> keysEclipseGot.add(String.valueOf(event.widget));
         UiThread.call(() -> {
             Display display = page.getDisplay();
             display.addFilter(SWT.KeyDown, keyFilter);
-            browser.execute("window.__keys = []; document.addEventListener('keydown', e => window.__keys.push(e.key + '@' + (document.activeElement && document.activeElement.id)), true);");
             Event key = new Event();
             key.type = SWT.KeyDown;
             key.character = 'a';
             key.keyCode = 'a';
-            posted[0] = String.valueOf(display.post(key));
+            display.post(key);
             key = new Event();
             key.type = SWT.KeyUp;
             key.character = 'a';
             key.keyCode = 'a';
-            posted[1] = String.valueOf(display.post(key));
+            display.post(key);
             return null;
         });
         boolean typed = Await.until(() -> "a".equals(UiThread.call(() -> browser.evaluate("return document.getElementById('field').value;"))));
         UiThread.call(() -> { page.getDisplay().removeFilter(SWT.KeyDown, keyFilter); return null; });
-        System.out.println("M0-DIAG: " + where + " post down/up " + posted[0] + "/" + posted[1] + ", SWT KeyDown went to " + swtKeys
-            + ", page keydowns " + UiThread.call(() -> browser.evaluate("return JSON.stringify(window.__keys || null);"))
-            + ", the page's shell is the active shell " + UiThread.call(() -> page.getDisplay().getActiveShell() == page.getShell())
-            + ", shells " + UiThread.call(() -> java.util.Arrays.toString(page.getDisplay().getShells())));
         String state = UiThread.call(() -> "focus control " + page.getDisplay().getFocusControl() + ", page has focus " + browser.evaluate("return document.hasFocus();")
-            + ", field holds '" + browser.evaluate("return document.getElementById('field').value;") + "'");
+            + ", field holds '" + browser.evaluate("return document.getElementById('field').value;") + "', the key reached in Eclipse " + keysEclipseGot);
         System.out.println("M0: " + where + " typing: " + typed + ", " + state);
         assertTrue(typed, where + ": a key pressed lands in the page's field: " + state);
     }

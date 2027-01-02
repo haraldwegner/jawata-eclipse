@@ -31,6 +31,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 public final class ChatPage extends Composite {
 
     private final Browser browser;
+    /** The display this page was built on, kept so a message arriving after the page closed is dropped instead of asking a disposed widget for it. */
+    private final Display display = Display.getCurrent();
     private volatile Function<String, String> handler = text -> null;
     private volatile boolean loaded;
     /** Messages sent before the page finished loading, which would run against a blank page; touched on the user interface thread only. */
@@ -110,7 +112,9 @@ public final class ChatPage extends Composite {
      * @param message one event as JSON text
      */
     public void deliver(String message) {
-        Display display = getDisplay();
+        if (display == null || display.isDisposed()) {
+            return;
+        }
         display.asyncExec(() -> {
             if (isDisposed()) {
                 return;
