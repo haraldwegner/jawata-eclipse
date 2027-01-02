@@ -52,10 +52,14 @@ fi
 if [ -z "$local_dist" ]; then
     mkdir -p "$download"
     if [ ! -f "$download/$asset" ]; then
-        curl -sSfL -o "$download/$asset.part" "https://github.com/$repo/releases/download/v${version}/$asset"
+        curl -sSfL --retry 3 -o "$download/$asset.part" "https://github.com/$repo/releases/download/v${version}/$asset"
         mv "$download/$asset.part" "$download/$asset"
     fi
-    want="$(curl -sSf "https://api.github.com/repos/$repo/releases/tags/v${version}" \
+    # GitHub refuses unauthenticated API calls from a shared runner address once its hourly count is spent (403, release v0.1.1 run 9),
+    # so the call carries the workflow's token when one is set; on a developer's machine it stays unauthenticated.
+    auth=()
+    if [ -n "${GH_TOKEN:-}" ]; then auth=(-H "Authorization: Bearer $GH_TOKEN"); fi
+    want="$(curl -sSf --retry 3 ${auth[@]+"${auth[@]}"} "https://api.github.com/repos/$repo/releases/tags/v${version}" \
         | jq -r --arg a "$asset" '.assets[] | select(.name == $a) | .digest | sub("^sha256:"; "")')"
     have="$(sha256sum "$download/$asset" | cut -d' ' -f1)"
     if [ -z "$want" ] || [ "$want" != "$have" ]; then
